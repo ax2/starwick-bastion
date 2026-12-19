@@ -1,5 +1,6 @@
 extends RefCounted
 const Map = preload("res://core/campaign.gd")
+const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
 const VERSION = 1
 const DEFAULT_PATH = "user://progress.json"
@@ -40,10 +41,10 @@ func _init(location := DEFAULT_PATH):
 func fresh() -> Dictionary:
 	return {"version":VERSION,"gold":150,"xp":0,"stars":Map.new_stars(),"stage":0,
 		"hero":0,"auto":false,"music":true,"sound":true,"particles":true,"numbers":true,
-		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank())
+		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank()).merged(Market.blank())
 
 func number(x) -> bool:
-	return (x is int or x is float) and is_finite(float(x)) and x>=0 and x<=1_000_000_000 and float(x)==floorf(float(x))
+	return (x is int or x is float) and is_finite(float(x)) and x>=0 and x<=5_000_000_000 and float(x)==floorf(float(x))
 
 func validate(src) -> Dictionary:
 	if not src is Dictionary or src.get("version")!=VERSION or not src.has_all(["gold","stars","xp","stage","hero"]):
@@ -61,7 +62,14 @@ func validate(src) -> Dictionary:
 			if not val is Array or val.size()!=data[key].size():
 				return {}
 			for i in range(val.size()):
-				if not number(val[i]) or val[i]>Growth.slot_limit(key):
+				var cap := Growth.slot_limit(key)
+				if key=="items":
+					cap = 12
+				elif key=="stock":
+					cap = 3 if i in [1,2,3] else 1
+				elif key=="medals":
+					cap = 1000000
+				if not number(val[i]) or val[i]>cap:
 					return {}
 				if key in ["leaders","units"] and val[i]<1:
 					return {}
@@ -70,6 +78,8 @@ func validate(src) -> Dictionary:
 			if not number(val):
 				return {}
 			data[key] = int(val)
+	if data.equipped>3 or (data.equipped>0 and data.items[data.equipped-1]<=0):
+		return {}
 	if data.talent>3 or data.hero>2 or not Map.room(data.stage,data.stars):
 		return {}
 	for slot in data.slots:

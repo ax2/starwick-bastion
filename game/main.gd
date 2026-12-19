@@ -1,4 +1,4 @@
-extends "res://ui/workshop.gd"
+extends "res://ui/market_view.gd"
 
 const Profile = preload("res://core/profile.gd")
 const Campaign = preload("res://core/campaign.gd")
@@ -24,6 +24,8 @@ func _ready():
 	init_canvas()
 	add_child(audio)
 	profile = Profile.new(save_file)
+	if DisplayServer.get_name()!="headless" or save_file=="":
+		update_market_time()
 	var p = profile.p
 	current_stage = p.stage
 	region = Campaign.region(current_stage)
@@ -88,6 +90,8 @@ func done():
 
 func _process(delta):
 	t += delta
+	if modal=="market":
+		update_market_time()
 	tip_time = maxf(0,tip_time-delta)
 	if mode=="battle" and modal=="":
 		if game.state=="live":
@@ -112,6 +116,11 @@ func _draw():
 		var jitter := Vector2(sin(t*146),cos(t*212))*shake if modal=="" else Vector2.ZERO
 		draw_set_transform(jitter)
 		draw_field()
+		if game.state=="ready" and profile.p.equipped:
+			var item = Market.RATIONS[profile.p.equipped-1]
+			panel(Rect2(111,board_y-135,498,74),NIGHT,TEAL,26)
+			icon(item[2],161,board_y-98,57)
+			label("迎战消耗   "+item[0],391,board_y-98,26,TEAL,397)
 		draw_set_transform(Vector2.ZERO)
 	if modal!="":
 		veil()
@@ -137,16 +146,24 @@ func draw_home():
 	button("prev",Rect2(90,y-39,80,85),"<","blue",38)
 	button("next",Rect2(550,y-39,80,85),">","blue",38)
 	button("battle",Rect2(112,y+47,496,105),"开始守卫","gold",40,5)
-	var actions := ["heroes","map_menu","workshop","guide","help"]
+	button("help",Rect2(511,28,83,82),"?","dark",38)
+	var actions := ["heroes","map_menu","workshop","market","guide"]
 	for i in range(actions.size()):
 		var x := 18+138*i
 		button(actions[i],Rect2(x,h-134,130,115),"","blue" if i<3 else "dark")
-		icon([13,15,12,6,4][i],x+65,h-99,52)
-		label(["英雄","战役","工坊","图鉴","指南"][i],x+65,h-56,24,CREAM,114,3)
+		icon([13,15,12,7,6][i],x+65,h-99,52)
+		label(["英雄","战役","工坊","集市","图鉴"][i],x+65,h-56,24,CREAM,114,3)
 	sprite("guard",6+hero,Vector2(121,h-437),143)
+	if profile.p.stock[0]==0:
+		mark(Vector2(549,h-120),15,GOLD)
+	if profile.p.equipped:
+		icon(Market.RATIONS[profile.p.equipped-1][2],615,h-416,86)
 
 func draw_panel():
 	var cy := h*.5
+	if modal=="market":
+		market_menu(cy)
+		return
 	if modal=="workshop":
 		workshop(cy)
 		return
@@ -350,8 +367,16 @@ func dispatch(key: String):
 				new_battle()
 		"home","retire": home()
 		"start":
-			selected = -1
-			game.start()
+			if game.state=="ready" and Market.consume(profile,game):
+				selected = -1
+				game.start()
+			elif game.state=="ready":
+				notify_player("补给保存失败，请卸下或检查存档",board_y-75)
+		"market":
+			update_market_time()
+			page=0
+			quote={}
+			open_info("market")
 		"guide","settings","help","heroes","workshop": open_info(key)
 		"auto":
 			auto_skill = not auto_skill
@@ -375,7 +400,9 @@ func dispatch(key: String):
 			else:
 				notify_player("至少保留一名守卫",board_y-90)
 		_:
-			if modal=="workshop":
+			if modal=="market":
+				market_action(key)
+			elif modal=="workshop":
 				workshop_action(key)
 			elif key.begins_with("mission"):
 				select_stage(int(key.trim_prefix("mission")))
@@ -410,6 +437,9 @@ func try_summon(idx: int):
 func go_back():
 	cancel_pointer()
 	if modal=="draft":
+		return
+	if modal=="market" and not quote.is_empty():
+		quote = {}
 		return
 	if modal=="credits":
 		modal = "settings"

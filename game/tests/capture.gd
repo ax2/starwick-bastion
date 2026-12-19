@@ -20,6 +20,7 @@ func check():
 	DirAccess.make_dir_recursive_absolute(target)
 	app = load("res://main.tscn").instantiate()
 	app.save_file = ""
+	app.clock_test = 1800000000
 	root.add_child(app)
 	app.ui_seed = 8
 	app.set_process(false)
@@ -27,6 +28,16 @@ func check():
 	app.audio.music_on = false
 	app.audio.score("dawn")
 	await save_frame("home")
+	app.dispatch("market")
+	await save_frame("market")
+	app.dispatch("offer1")
+	await save_frame("purchase")
+	app.dispatch("cancel_buy")
+	app.dispatch("stall1")
+	await save_frame("inventory")
+	app.dispatch("stall2")
+	await save_frame("medals")
+	app.dispatch("back")
 	app.dispatch("workshop")
 	await save_frame("workshop")
 	app.dispatch("section3")
