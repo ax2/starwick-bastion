@@ -53,4 +53,40 @@ func check():
 		if app.modal=="outcome":
 			break
 	await save_frame("outcome")
+	app.dispatch("home")
+	app.dispatch("next")
+	app.dispatch("battle")
+	await save_frame("ice")
+	app.dispatch("home")
+	app.dispatch("next")
+	app.ui_seed = 1
+	app.dispatch("battle")
+	app.dispatch("start")
+	for i in range(4800):
+		if i%28==0:
+			auto_action(app.game)
+		app._process(1.0/30)
+		if app.game.cast_lane>=0:
+			await save_frame("warning")
+			break
+		if app.game.state=="lost":
+			break
+	app.open_info("guide")
+	app.book_tab=3
+	await save_frame("reactions")
 	quit()
+
+func auto_action(g):
+	if g.summon():
+		return
+	for a in range(9):
+		for b in range(9):
+			if g.pair(a,b):
+				g.move(a,b)
+				return
+	if g.board.find(null)<0 and g.mana>g.price():
+		var weak := 0
+		for j in range(1,9):
+			if g.board[j].star<g.board[weak].star:
+				weak=j
+		g.sell(weak)

@@ -57,6 +57,15 @@ func process_effects(delta: float):
 					shake = 3.5
 					if OS.has_feature("mobile"):
 						Input.vibrate_handheld(35)
+			"reaction":
+				e.life = .69
+				audio.play("deploy")
+			"warning":
+				e.life = .56
+				audio.play("alarm")
+			"interrupt":
+				e.life = .91
+				audio.play("skill")
 			"shot":
 				audio.play("shot")
 				e.life = .20
@@ -134,6 +143,13 @@ func effects():
 					mark(p,(1-a)*23,Color.WHITE)
 				if show_damage:
 					label(str(e.amount),p.x+sin(e.id*42)*30,p.y-16-48*a,29 if e.amount>=40 else 23,Color(c.lightened(.16),1-a*a),103,5)
+			"reaction":
+				var p := track(e.lane,e.p)
+				flare(p,a,97,c)
+				label(C.REACTIONS[e.combo][0],p.x,p.y-60-a*75,30,Color(CREAM,1-a*.7),166,6)
+			"interrupt":
+				flare(track(e.lane,500),a,188,TEAL)
+				label("施法打断",360,board_y*.62-60*a,47,TEAL,420,8)
 			"kill":
 				flare(track(e.lane,e.p),a,63,GOLD)
 			"heal":
@@ -155,6 +171,8 @@ func monster(f):
 	if f.chill>0:
 		glow(p,size*.86,Color("64eafa"))
 		draw_arc(p,0.47*size,0,TAU,40,Color("aef9ff"),3,true)
+	if f.stun>0:
+		mark(p+Vector2(cos(t*11)*27,-size*.56),17,GOLD)
 	if f.venom>0 or f.burn>0:
 		for j in range(4):
 			var col := Color("abfe6e") if f.venom>0 else Color("ff7c2b")
@@ -261,9 +279,34 @@ func commands():
 	else:
 		button("guide",Rect2(480,y+62,214,94),"图鉴","blue",29,6)
 
+func hazard():
+	if game.cast_lane < 0:
+		return
+	var lane: int = game.cast_lane
+	var x := track(lane,0).x
+	var pulse := .18+.10*sin(t*12)
+	draw_rect(Rect2(x-88,116,176,board_y-116),Color(1,.17,.14,pulse))
+	for s in [-1,1]:
+		var xx: float = x+88*s
+		draw_line(Vector2(xx,120),Vector2(xx,board_y-20),RED,4,true)
+	for j in range(6):
+		var p := Vector2(x,152+fposmod(t*175+j*126,board_y-205))
+		draw_polyline(PackedVector2Array([p-Vector2(36,18),p,p+Vector2(36,-18)]),Color(1,.7,.35,pulse*2),6,true)
+
+func warning_bar():
+	if game.cast_lane < 0:
+		return
+	var r := Rect2(36,178,648,93)
+	panel(r,Color("410f29eb"),RED,22,3)
+	var spell: String = C.REGIONS[game.boss_type-6].hazard
+	label("%s     %.1f 秒"%[spell,game.cast_left],360,r.position.y+28,26,GOLD,568)
+	label("在红色列合成，或集中火力打断",360,r.position.y+62,24,CREAM,585)
+	meter(Rect2(57,r.end.y-8,606,10),game.cast_left/game.cast_limit,RED)
+
 func draw_field():
 	var road := Rect2(0,0,720,board_y+16)
-	draw_texture_rect(ROAD,road,false)
+	draw_texture_rect([ROAD,FROZEN,LAVA][game.region],road,false)
+	hazard()
 	for x in [264,456]:
 		draw_dashed_line(Vector2(x,120),Vector2(x,board_y-35),Color("e6f5ff45"),2,13)
 	for i in range(3):
@@ -273,7 +316,13 @@ func draw_field():
 	for f in game.foes:
 		monster(f)
 	battlement()
+	for lane in range(3):
+		if game.blocked[lane]>0:
+			var p := rowpos(3+lane)
+			draw_rect(Rect2(p-Vector2(93,165),Vector2(186,330)),Color("620d2788"))
+			label("封锁 %.1f"%game.blocked[lane],p.x,p.y,29,RED,178,6)
 	effects()
+	warning_bar()
 	header()
 	commands()
 	if game.state=="ready":
@@ -289,10 +338,13 @@ func draw_field():
 
 func draw_forecast():
 	var y := board_y*.52
-	panel(Rect2(71,y-155,578,294),Color("0d203ef5"),GOLD,32,3)
-	label("星桥守卫战",360,y-102,40,GOLD)
+	var def = C.REGIONS[game.region]
+	panel(Rect2(71,y-155,578,324),Color("0d203ef5"),GOLD,32,3)
+	label(def.name,360,y-102,40,GOLD)
 	title_rule(y-57,348)
 	for i in range(3):
 		var x := 200+i*160
-		sprite("rift",[0,1,6][i],Vector2(x,y+7),92)
-		label(["暮泥","疾狼","熔山巨像"][i],x,y+85,24,CREAM)
+		var k: int = def.group[i] if i<2 else def.boss
+		sprite("rift",k,Vector2(x,y+7),92)
+		label(C.FOES[k].name,x,y+75,24,CREAM)
+	label(def.tip,360,y+126,24,TEAL,545)

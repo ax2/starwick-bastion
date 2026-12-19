@@ -64,5 +64,27 @@ func _init():
 	b.queue.clear()
 	b.tick()
 	expect(b.state=="won","final wave ends")
+	for i in range(4):
+		var reaction = Sim.C.REACTIONS[i]
+		b = Sim.new(7)
+		var dummy = b.spawn(3,1)
+		b.strike(dummy,reaction[1],2)
+		b.strike(dummy,reaction[2],2)
+		expect(b.reactions[i]==1,"reaction "+reaction[0])
+	for k in range(3):
+		b = Sim.new(5,k)
+		var boss = b.spawn(k+6,1,300)
+		boss.hp *= .6
+		b.boss_action(boss)
+		expect(b.cast_lane>=0,"telegraph")
+		b.board[6+b.cast_lane] = b.new_unit(0)
+		b.move(4,6+b.cast_lane)
+		expect(b.interrupted==1 and b.cast_lane<0,"merge interrupt")
+		boss.hp = boss.full*.30
+		b.boss_action(boss)
+		var warning: int = b.cast_lane
+		b.cast_left=0.01
+		b.boss_action(boss)
+		expect([b.gate==8,b.foes.size()==4,b.blocked[warning]>0][k],"boss cast")
 	print("RULES ",checked," checks, ",broken," failures")
 	quit(int(broken>0))

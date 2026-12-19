@@ -6,6 +6,7 @@ var previous := ""
 var pointer_id := -2
 var accum := 0.0
 var ui_seed := 0
+var region := 0
 var book_tab := 0
 var result_stars := 0
 
@@ -35,7 +36,7 @@ func new_battle():
 	shake = 0
 	accum = 0
 	fx.clear()
-	game = Game.new(ui_seed if ui_seed else randi())
+	game = Game.new(ui_seed if ui_seed else randi(),region)
 	audio.score("siege")
 
 func done():
@@ -76,14 +77,17 @@ func _draw():
 
 func draw_home():
 	sky()
-	var ty := h*.132
+	var ty := h*.11 - minf(32,position.y/scale.y*.42)
 	label("星 炬 堡 垒",360,ty,79,CREAM,612,15)
 	label("S T A R W I C K    B A S T I O N",360,ty+70,23,GOLD,628,6)
 	button("settings",Rect2(614,28,81,82),"","dark")
 	icon(12,655,66,51)
 	var y := h-318
 	panel(Rect2(72,y-52,576,230),Color("08182bea"),Color("c7a05c"),30,3)
-	label("第一章    ·    星桥初战",360,y,31,CREAM)
+	var d = C.REGIONS[region]
+	label("%s    ·    %s"%[d.name,d.difficulty],360,y,29,CREAM,353)
+	button("prev",Rect2(90,y-39,80,85),"<","blue",38)
+	button("next",Rect2(550,y-39,80,85),">","blue",38)
 	button("battle",Rect2(112,y+47,496,105),"开始守卫","gold",40,5)
 	button("guide",Rect2(93,h-122,252,88),"守卫图鉴","blue",27,6)
 	button("help",Rect2(375,h-122,252,88),"作战指南","dark",27,4)
@@ -148,8 +152,21 @@ func guide(cy: float):
 	var y := cy-537
 	panel(Rect2(30,y,660,1074),NIGHT,GOLD,33,3)
 	label("星桥图鉴",360,y+58,40,GOLD)
-	for i in range(3):
-		button("book"+str(i),Rect2(63+201*i,y+111,192,79),["守卫","敌军","首领"][i],"gold" if i==book_tab else "dark",27)
+	for i in range(4):
+		button("book"+str(i),Rect2(58+153*i,y+111,145,79),["守卫","敌军","首领","联动"][i],"gold" if i==book_tab else "dark",27)
+	if book_tab==3:
+		for i in range(4):
+			var v := y+294+i*144
+			var pair = C.REACTIONS[i]
+			panel(Rect2(65,v-66,590,132),Color("1c3257"),Color("36527b"),18)
+			for j in range(2):
+				sprite("guard",pair[j+1],Vector2(121+105*j,v),81)
+			label(">",174,v,27,GOLD)
+			label(pair[0],448,v-23,30,GOLD)
+			label(pair[3],448,v+25,23,CREAM,365)
+		label("同列部署，左侧守卫先施加状态",360,y+856,26,TEAL)
+		button("back",Rect2(91,y+947,538,85),"返回","blue")
+		return
 	for i in range(3 if book_tab==2 else 6):
 		var v := y+266+i*115
 		panel(Rect2(65,v-53,590,106),Color("1c3257"),Color("36527b"),18)
@@ -161,8 +178,8 @@ func guide(cy: float):
 		label(subtitle,493,v-20,23,TEAL,236)
 		label(d.hint,392,v+22,23,CREAM,395)
 	if book_tab==2:
-		label("首领突破会消耗大量城防",360,y+660,27,RED)
-		label("将高星守卫调到首领所在列",360,y+716,25,CREAM)
+		label("预警时在红色列合成可打断施法",360,y+660,27,RED)
+		label("4 秒内削去 34% 最大生命也可打断",360,y+716,25,CREAM)
 	button("back",Rect2(91,y+947,538,85),"返回","blue")
 
 func open_info(name: String):
@@ -174,6 +191,8 @@ func open_info(name: String):
 func dispatch(key: String):
 	match key:
 		"battle": new_battle()
+		"prev": region = (region+2)%3
+		"next": region = (region+1)%3
 		"home","retire": home()
 		"start":
 			selected = -1

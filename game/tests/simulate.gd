@@ -16,8 +16,8 @@ func act(g) -> void:
 				weak = i
 		g.sell(weak)
 
-func run_sim(n: int, cadence: int) -> Array:
-	var g = Game.new(n)
+func run_sim(n: int, cadence: int, region := 0) -> Array:
+	var g = Game.new(n,region)
 	g.record_fx = false
 	g.start()
 	for i in range(6000):
@@ -29,14 +29,19 @@ func run_sim(n: int, cadence: int) -> Array:
 	return [g.state, g.gate,g.wave,g.kills,g.merges,roundi(g.elapsed)]
 
 func _init():
-	for interval in [0,100,28]:
-		var wins := 0
-		var results := []
-		for seed_value in range(1,21):
-			var r := run_sim(seed_value,interval)
-			if r[0]=="won":
-				wins+=1
-			if results.size()<4:
-				results.append(r)
-		print("cadence=",interval," wins=",wins,"/20 ", results)
+	for area in range(3):
+		for interval in [0,100,28]:
+			var wins := 0
+			var gate := 0
+			var sec := 0
+			var perfect := 0
+			for seed_value in range(1,21):
+				var r := run_sim(seed_value,interval,area)
+				if r[0]=="won":
+					wins+=1
+				gate += r[1]
+				if r[1]==10:
+					perfect+=1
+				sec += r[-1]
+			print("area=",area," cadence=",interval," wins=",wins,"/20 perfect=",perfect," mean gate=",gate/20.0," time=",sec/20.0)
 	quit()

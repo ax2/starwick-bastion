@@ -25,11 +25,20 @@ var spawned := 0
 var ordinal := 0
 var rate := 1.0
 var income_time := 0.0
-var last_lane := -1
+var region := 0
+var reactions := [0,0,0,0]
+var interrupted := 0
+var cast_lane := -1
+var cast_left := 0.0
+var cast_limit := 4.0
+var cast_hp := 0.0
+var blocked := [0.0,0.0,0.0]
+var boss_type := -1
 var cluster_lane := 0
 var record_fx := true
 
-func _init(seed_value := 1) -> void:
+func _init(seed_value := 1, place := 0) -> void:
+	region = place
 	rng.seed = seed_value
 	board.resize(9)
 	for i in [0,1,2,4]:
@@ -59,11 +68,16 @@ func start() -> void:
 	start_wave()
 
 func start_wave() -> void:
+	var config = C.REGIONS[region]
 	queue = C.WAVES[(wave-1) % C.WAVES.size()].duplicate()
+	for i in range(queue.size()):
+		queue[i] = config.boss if queue[i]>=6 else config.order[queue[i]]
+	if region>0 and wave>1:
+		queue.append_array(config.group)
 	spawned = 0
 	spawn_cd = 0.15
 	rest = 0
-	rate = 1.0 + 0.27 * (wave-1)
+	rate = (1.0 + 0.27 * (wave-1)) * config.hp
 	emit({"type":"wave","wave":wave})
 
 func price() -> int:
@@ -119,6 +133,9 @@ func move(a: int, b: int) -> bool:
 	unit.cd = 0.0
 	board[b] = unit
 	merges += 1
+	if cast_lane==b%3:
+		stop_cast()
+	blocked[b%3] = 0.0
 	emit({"type":"merge","slot":b,"kind":unit.kind,"amount":unit.star})
 	for f in foes:
 		if f.lane == b%3 and f.hp > 0:
@@ -130,8 +147,10 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 	ordinal += 1
 	var d = C.FOES[kind]
 	var hp: float = d.hp * rate
+	if kind>=6:
+		boss_type = kind
 	var f := {"id":ordinal,"kind":kind,"lane":lane,"p":pos,"hp":hp,"full":hp,
-		"speed":float(d.speed),"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
+		"speed":d.speed*C.REGIONS[region].speed,"stun":0.0,"combo":0.0,"phase":0,"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
 		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5}
 	foes.append(f)
 	return f
@@ -140,6 +159,10 @@ func damage(f: Dictionary, amount: float, kind: int) -> void:
 	if f.hp <= 0:
 		return
 	f.hp -= amount
+	if f.kind>=6 and cast_lane>=0:
+		cast_hp -= amount
+		if cast_hp<=0 and f.hp>0:
+			stop_cast()
 	f.flash = 0.11
 	emit({"type":"hit","kind":kind,"lane":f.lane,"p":f.p,"amount":roundi(amount),"id":f.id})
 
@@ -147,6 +170,27 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 	var value: float = power * C.GUARDS[kind].vs[f.kind]
 	if f.armor > 0:
 		value *= 1.28
+	if f.combo<=0:
+		if kind==4 and f.chill>0:
+			value += power*1.65
+			f.chill = 0.0
+			react(f,0)
+		elif kind==1 and f.venom>0:
+			var blast: float = power*0.75+f.poison*3
+			f.venom = 0.0
+			f.poison = 0.0
+			value += blast
+			react(f,1)
+			for nearby in foes:
+				if nearby.id!=f.id and nearby.lane==f.lane and absf(f.p-nearby.p)<260:
+					damage(nearby,blast,1)
+		elif kind==3 and f.chill>0:
+			f.stun = .42 if f.kind>=6 else 1.15
+			f.chill = 0.0
+			react(f,2)
+		elif kind==0 and f.armor>0:
+			value *= 1.9
+			react(f,3)
 	match kind:
 		1:
 			f.burn = 2.0
@@ -159,6 +203,45 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 			f.venom = 2.5
 			f.poison = maxf(f.poison,power*0.32)
 	damage(f,value,kind)
+
+func react(f: Dictionary, combo: int) -> void:
+	reactions[combo] += 1
+	f.combo = 0.55
+	emit({"type":"reaction","combo":combo,"p":f.p,"lane":f.lane,"kind":C.REACTIONS[combo][2]})
+
+func stop_cast() -> void:
+	emit({"type":"interrupt","lane":cast_lane})
+	interrupted += 1
+	cast_left = 0.0
+	cast_lane = -1
+	for f in foes:
+		if f.kind>=6:
+			f.stun = 1.2
+
+func boss_action(f: Dictionary) -> void:
+	# Telegraph twice, at 78% and 36%. A merge on the marked lane breaks the cast.
+	if cast_lane<0:
+		if f.phase<2 and f.hp<=f.full*(0.78-0.42*f.phase):
+			f.phase += 1
+			cast_lane = (region+f.phase)%3
+			cast_left = cast_limit
+			cast_hp = f.full*0.34
+			emit({"type":"warning","lane":cast_lane})
+		return
+	cast_left -= DT
+	if cast_left>0:
+		return
+	var lane := cast_lane
+	cast_lane = -1
+	match f.kind:
+		6: gate = maxi(0,gate-2)
+		7:
+			for j in range(3):
+				spawn(2,j,minf(490,f.p))
+		8:
+			gate = maxi(0,gate-2)
+			blocked[lane] = 3.0
+	emit({"type":"breach","lane":lane})
 
 func aim(index: int) -> Dictionary:
 	var lane := index%3
@@ -208,6 +291,9 @@ func collect_dead() -> void:
 	for i in range(foes.size()-1,-1,-1):
 		var f = foes[i]
 		if f.hp <= 0:
+			if f.kind>=6:
+				cast_lane = -1
+				boss_type = -1
 			kills += 1
 			mana += 3 if f.kind < 3 else 5
 			emit({"type":"kill","lane":f.lane,"p":f.p,"kind":f.kind})
@@ -222,7 +308,7 @@ func advance_enemy(f: Dictionary) -> void:
 			damage(f,f.fire,1)
 		if f.venom > 0:
 			damage(f,f.poison,5)
-	for key in ["burn","venom","armor","chill"]:
+	for key in ["burn","venom","armor","chill","stun","combo"]:
 		f[key] = maxf(0,f[key]-DT)
 	if f.hp <= 0:
 		return
@@ -230,6 +316,12 @@ func advance_enemy(f: Dictionary) -> void:
 		f.fire = 0.0
 	if f.venom <= 0:
 		f.poison = 0.0
+	if f.stun>0:
+		return
+	if f.kind>=6:
+		boss_action(f)
+		if cast_lane>=0:
+			return
 	if f.kind == 4:
 		f.cast -= DT
 		if f.cast <= 0:
@@ -265,17 +357,18 @@ func tick() -> void:
 			var lane := (cluster_lane+spawned)%3
 			if k >= 6:
 				lane = 1
-			last_lane = lane
 			spawn(k,lane)
 			spawned += 1
 			spawn_cd = maxf(1.22,2.54-0.18*wave) if spawned%3==0 else 0.24
+	for lane in range(3):
+		blocked[lane] = maxf(0,blocked[lane]-DT)
 	for i in range(9):
 		var u = board[i]
 		if u == null:
 			continue
 		u.kick = maxf(0,u.kick-DT)
 		u.cd -= DT
-		if u.cd <= 0:
+		if u.cd <= 0 and blocked[i%3]<=0:
 			var victim := aim(i)
 			if not victim.is_empty():
 				attack(i,u,victim)
@@ -287,6 +380,9 @@ func tick() -> void:
 		var f = foes[i]
 		if f.p >= 1000:
 			gate = maxi(0,gate-C.FOES[f.kind].hit)
+			if f.kind>=6:
+				cast_lane = -1
+				boss_type = -1
 			leaks += 1
 			foes.remove_at(i)
 			emit({"type":"breach","lane":f.lane})
