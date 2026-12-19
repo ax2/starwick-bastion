@@ -3,7 +3,7 @@ const Map = preload("res://core/campaign.gd")
 const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
-const VERSION = 3
+const VERSION = 4
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
 var p: Dictionary
@@ -48,7 +48,7 @@ func number(x) -> bool:
 	return (x is int or x is float) and is_finite(float(x)) and x>=0 and x<=5_000_000_000 and float(x)==floorf(float(x))
 
 func validate(src) -> Dictionary:
-	if not src is Dictionary or (src.get("version")!=1 and src.get("version")!=2 and src.get("version")!=VERSION) or not src.has_all(["gold","stars","xp","stage","hero"]):
+	if not src is Dictionary or not number(src.get("version")) or src.version<1 or src.version>VERSION or not src.has_all(["gold","stars","xp","stage","hero"]):
 		return {}
 	var data := fresh()
 	for key in data:
@@ -69,6 +69,8 @@ func validate(src) -> Dictionary:
 				val=val.duplicate()
 				while val.size()<Map.LEVELS.size():
 					val.append(0)
+			if key=="units" and val is Array and src.version<4 and val.size()==6:
+				val=val+[1,1,1]
 			if not val is Array or val.size()!=data[key].size():
 				return {}
 			for i in range(val.size()):
@@ -89,6 +91,8 @@ func validate(src) -> Dictionary:
 				return {}
 			data[key] = int(val)
 	data.version=VERSION
+	if not Growth.C.valid_lineup(data.lineup):
+		return {}
 	for h in range(3):
 		if not Growth.Stars.valid(data.leaders[h],data.constellations.slice(h*3,h*3+3)):
 			return {}

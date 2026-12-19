@@ -76,7 +76,7 @@ static func offer(s,idx: int) -> Dictionary:
 		cap = 3
 		full = s.p.items[n]>=12
 	elif idx==4:
-		n = posmod(d,6)
+		n = posmod(d,Growth.SIZES[1])
 		var guard = preload("res://core/catalog.gd").GUARDS[n]
 		label = guard.name+"训练"
 		text = "永久提升 1 级，七折"

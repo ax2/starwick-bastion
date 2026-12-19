@@ -1,8 +1,9 @@
 extends RefCounted
 
+const C = preload("res://core/catalog.gd")
 const Stars = preload("res://core/constellations.gd")
 const GROUPS = ["leaders","units","research","gear"]
-const SIZES = [3,6,3,6]
+const SIZES = [3,C.HERO_SOURCE,3,6]
 const LIMITS = [30,20,8,5]
 const RESEARCH = [
 	["城墙加固","城防上限 +1",4],
@@ -24,10 +25,12 @@ const TALENTS = [
 ]
 
 static func blank() -> Dictionary:
-	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1],"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0,
+	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1,1,1,1],"lineup":C.DEFAULT_LINEUP.duplicate(),"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0,
 		"constellations":[0,0,0,0,0,0,0,0,0]}
 
 static func slot_limit(key: String) -> int:
+	if key=="lineup":
+		return C.GUARDS.size()-1
 	if key=="constellations":
 		return 2
 	if key=="slots":

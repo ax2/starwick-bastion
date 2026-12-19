@@ -1,0 +1,77 @@
+extends "res://ui/star_view.gd"
+
+# Preview edits locally so backing out never changes the next battle.
+var roster := []
+var picked := -1
+var viewed := -1
+
+func load_roster(picks: Array):
+	roster=picks.duplicate()
+	for i in range(C.GUARDS.size()):
+		if i not in roster:
+			roster.append(i)
+	picked=-1
+	viewed=-1
+
+func exchange(index: int):
+	if index<0 or index>=roster.size():
+		return
+	viewed=roster[index]
+	if picked==index:
+		picked=-1
+	elif picked<0 or (picked>=6 and index>=6):
+		picked=index
+	else:
+		viewed=roster[picked]
+		roster[picked]=roster[index]
+		roster[index]=viewed
+		picked=-1
+		audio.play("deploy")
+
+func formation_menu(cy: float):
+	var y := cy-582
+	panel(Rect2(23,y,674,1164),NIGHT,GOLD,33,3)
+	label("守 卫 阵 容",360,y+60,43,GOLD)
+	label("点选两名守卫交换位置    ·    每日挑战固定阵容",360,y+116,24,BLUE,597)
+	var captions := ["首 发    ·    左侧守卫额外出战一次","轮 换    ·    和首发一起加入召唤池","候 补    ·    本局不参与召唤"]
+	for row in range(3):
+		var v := y+168+226*row
+		var color: Color = [GOLD,TEAL,BLUE][row]
+		for side in [-1,1]:
+			draw_line(Vector2(360+side*210,v),Vector2(360+side*290,v),Color(color,.52),2,true)
+			gem(Vector2(360+side*210,v),6,color)
+		label(captions[row],360,v,23,color,400)
+		for col in range(3):
+			var id := row*3+col
+			var k: int = roster[id]
+			var p := Vector2(160+200*col,v+111)
+			var r := Rect2(p-Vector2(94,84),Vector2(188,168))
+			var key := "pick"+str(id)
+			interactive(key,r)
+			var active := picked==id
+			var shade := Color(C.GUARDS[k].color)
+			var border := Color(color,.64) if row<2 else EDGE
+			panel(r,Color("304971" if active or pressed==key else ("162d50" if row<2 else "101f3e")),GOLD if active else border,20,4 if active else 2)
+			glow(p-Vector2(0,17),86,Color(shade,.52 if active else .24))
+			sprite("guard",k,p-Vector2(0,18+int(active)*4*sin(5*t)),123 if active else 116)
+			label(C.GUARDS[k].name,p.x-25,p.y+56,26,CREAM,84)
+			label("Lv.%d"%profile.p.units[k],p.x+43,p.y+57,19,shade,58)
+			if active:
+				mark(p+Vector2(74,-63),14+3*cos(t*5),GOLD)
+			if id==0:
+				panel(Rect2(p.x-89,p.y-80,51,34),Color("73432c"),GOLD,12)
+				label("×2",p.x-64,p.y-64,21,GOLD,48)
+	var box := Rect2(63,y+842,594,170)
+	panel(box,Color("0b1935"),EDGE,20)
+	if viewed>=0:
+		var d = C.GUARDS[viewed]
+		sprite("elite",viewed,Vector2(139,y+928),132)
+		label(d.name+"    ·    "+d.role,427,y+881,27,Color(d.color),410)
+		label(d.hint,427,y+925,24,CREAM,421)
+		label("三星  "+C.ELITE[viewed],427,y+971,21,GOLD,420)
+	else:
+		label("六名上阵守卫，每组六抽各出现一次",360,y+896,26,CREAM,540)
+		label("点选守卫可预览技能与三星形态",360,y+954,24,TEAL,550)
+	button("back",Rect2(61,y+1040,155,87),"取消","dark",27)
+	button("default_roster",Rect2(227,y+1040,187,87),"恢复默认","blue",26)
+	button("save_roster",Rect2(425,y+1040,234,87),"保存阵容","gold",28)

@@ -14,8 +14,31 @@ const GUARDS = [
 	{"name":"铜锤", "role":"重炮手", "hint":"重击破甲，克制铁卫", "damage":34, "delay":1.55, "color":"ffc353",
 	"vs":[1.0,0.77,0.35,2.3,1.0,1.18,1.28,0.86,1.0,1.1,2.1,0.65,0.9]},
 	{"name":"荆棘", "role":"炼金师", "hint":"持续剧毒，封锁治疗", "damage":12, "delay":0.92, "color":"bcf269",
-	"vs":[0.76,1.0,0.8,1.25,2.0,1.0,1.0,1.15,1.0,1.15,0.9,0.84,1.9]}
+	"vs":[0.76,1.0,0.8,1.25,2.0,1.0,1.0,1.15,1.0,1.15,0.9,0.84,1.9]},
+	{"name":"逐光", "role":"金翎枪卫", "hint":"穿透同路后方两名敌人", "damage":22, "delay":1.17, "color":"ffdc73",
+	"vs":[1.54,0.92,0.5,1.42,1.05,0.80,1.22,0.85,1.05,1.13,1.50,0.89,1.0]},
+	{"name":"潮歌", "role":"珊瑚琴师", "hint":"相邻队友冷却减 0.14 秒", "damage":12, "delay":1.03, "color":"7ff6eb",
+	"vs":[1.0,1.10,1.44,0.78,1.42,0.85,0.84,1.38,0.95,0.95,0.78,1.2,1.61]},
+	{"name":"夜鸦", "role":"暗羽弩手", "hint":"标记目标，守卫直伤 +18%", "damage":18, "delay":1.10, "color":"e89bff",
+	"vs":[0.88,1.02,1.52,0.75,1.3,0.88,1.06,1.36,1.28,1.44,0.62,1.48,1.3]}
 ]
+const DEFAULT_LINEUP = [0,1,2,3,4,5]
+const HERO_SOURCE = 9 # Always follows the last guard.
+
+static func valid_lineup(picks: Variant) -> bool:
+	if not picks is Array or picks.size()!=DEFAULT_LINEUP.size():
+		return false
+	for id in picks:
+		if not id is int or id<0 or id>=GUARDS.size() or picks.count(id)!=1:
+			return false
+	return true
+
+static func best_affinity(picks: Array,foe: int) -> int:
+	var best: int=picks[0]
+	for k in picks:
+		if GUARDS[k].vs[foe]>GUARDS[best].vs[foe]:
+			best=k
+	return best
 
 const ELITE = [
 	"追猎 · 对低于三成生命的敌人伤害 +50%",
@@ -23,7 +46,10 @@ const ELITE = [
 	"冰牢 · 每三击将主目标短暂冻结",
 	"惊雷 · 连锁额外弹射一次",
 	"重轰 · 同路爆炸范围增加 65%",
-	"蚀骨 · 主目标中毒伤害增加 60%"
+	"蚀骨 · 主目标中毒伤害增加 60%",
+	"贯日 · 穿透伤害从 58% 升至 82%",
+	"返潮 · 攻击时邻格冷却改减 0.23 秒",
+	"蚀夜 · 标记易伤从 18% 升至 28%"
 ]
 
 const FOES = [

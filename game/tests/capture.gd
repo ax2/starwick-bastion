@@ -196,13 +196,59 @@ func check():
 	await effects_fixture()
 	await star_fixture()
 	await desert_run()
+	await formation_check()
 	quit()
+
+func formation_check():
+	app.home()
+	app.dispatch("formation")
+	await save_frame("formation")
+	app.dispatch("pick7")
+	await save_frame("pick")
+	for index in [1,6,0,8,2]:
+		app.dispatch("pick"+str(index))
+	await save_frame("picked")
+	app.dispatch("save_roster")
+	app.tip_time=0
+	app.dispatch("guide")
+	app.dispatch("guard_page")
+	app.dispatch("evolution")
+	await save_frame("new_elite")
+	app.dispatch("back")
+	app.dispatch("workshop")
+	app.dispatch("section1")
+	app.dispatch("training_page")
+	await save_frame("training2")
+	app.dispatch("back")
+	app.dispatch("battle")
+	await save_frame("custom_ready")
+	app.dispatch("start")
+	var shot:=false
+	var entered_report:=false
+	for frame in range(2800):
+		if app.modal=="draft":
+			app.dispatch("card0")
+		if frame%35==0:
+			Bot.act(app.game)
+		app._process(1.0/30)
+		if not shot and app.game.wave>=2 and app.game.foes.size()>=4 and app.fx.any(func(x): return x.type=="inspire"):
+			await save_frame("vanguard")
+			shot=true
+		if app.modal=="outcome":
+			entered_report=true
+			break
+	if not shot or not entered_report:
+		push_error("No harp aura in fixed lineup battle")
+	else:
+		app.dispatch("report")
+		await save_frame("new_damage")
+
 
 func desert_run():
 	app.home()
 	app.ui_seed=12
 	app.hero=0
-	app.profile.update({"leaders":[8,8,8],"units":[6,6,6,6,6,6],"research":[2,2,2],
+	app.profile.update({"leaders":[8,8,8],"units":[6,6,6,6,6,6,6,6,6],"research":[2,2,2],
 		"gear":[2,2,2,2,2,2],"slots":[1,3],"talent":1,"constellations":[2,0,0,1,0,0,2,0,0]})
 	app.select_stage(15)
 	app.dispatch("map_menu")

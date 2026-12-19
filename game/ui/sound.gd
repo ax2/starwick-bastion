@@ -18,7 +18,7 @@ func _ready():
 	for s in ["win","defeat","merge","deploy","select","alarm","skill","impact","shot","break","dawn","siege"]:
 		samples[s] = load("res://audio/%s.ogg"%s)
 	samples["attack0"]=samples.shot
-	for i in range(1,6):
+	for i in range(1,9):
 		samples["attack"+str(i)] = load("res://audio/attack%d.ogg"%i)
 
 func score(id: String):

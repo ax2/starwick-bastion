@@ -74,11 +74,16 @@ def weapon_sounds():
     lightning *= .34 + .66*np.square(np.cos(phase*13*t))
     shell = np.sin(phase*(69*t + 4*(1-np.exp(-96*t)))) + smooth + .23*hiss*np.exp(-50*t)
     acid = .55*smooth + np.sin(phase*(t*260+860*t*t)+2*np.sin(phase*t*29))
-    for n,sound in enumerate([fire,ice,lightning,shell,acid],1):
+    lance = .7*smooth + np.sin(phase*(920*t-1400*t*t)) + .32*np.sin(phase*1740*t)
+    harp = np.sin(phase*587*t)+.64*np.sin(phase*880*t)+.33*np.sin(phase*1174*t)
+    raven = np.sin(phase*(380*t+6*(1-np.exp(-24*t))))+.48*smooth+.24*np.sin(phase*173*t)
+    for n,sound in enumerate([fire,ice,lightning,shell,acid,lance,harp,raven],1):
+        if '--vanguard' in sys.argv and n<6:
+            continue
         write('attack'+str(n),sound*env,.27 if n!=4 else .33)
 
 weapon_sounds()
-if '--weapons' in sys.argv:
+if '--weapons' in sys.argv or '--vanguard' in sys.argv:
     raise SystemExit
 
 for fast in [False,True]:

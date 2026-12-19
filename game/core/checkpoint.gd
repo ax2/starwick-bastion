@@ -6,7 +6,7 @@ const Game = preload("res://core/battle.gd")
 const INTS = ["kind","start_day","mission","wave","gate","max_gate","mana","summons","merges",
 	"kills","leaks","ordinal","interrupted","talent","depth"]
 const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","pulse_mod","energy_mod"]
-const ARRAYS = ["board","bag","mastery","reactions","blocked","hits_by_kind","escapes","routes","sigils"]
+const ARRAYS = ["board","bag","lineup","mastery","reactions","blocked","hits_by_kind","escapes","routes","sigils"]
 
 static func capture(g) -> String:
 	if g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
@@ -60,15 +60,22 @@ static func valid(data: Dictionary) -> bool:
 				return false
 	elif data.get("routes")!=[] or (data.kind!=1 and data.wave>(3 if data.kind==2 else 5)):
 		return false
-	if not integers(data.get("mastery"),6,20,1) or not integers(data.get("reactions"),4,1_000_000_000):
+	if not Game.C.valid_lineup(data.get("lineup")):
 		return false
-	if not data.get("bag") is Array or data.bag.size()<1 or data.bag.size()>16 or not integers(data.bag,data.bag.size(),5):
+	if data.kind==Game.Trials.Kind.DAILY and data.lineup!=Game.C.DEFAULT_LINEUP:
 		return false
+	if not integers(data.get("mastery"),Game.C.GUARDS.size(),20,1) or not integers(data.get("reactions"),4,1_000_000_000):
+		return false
+	if not data.get("bag") is Array or data.bag.size()<1 or data.bag.size()>16 or not integers(data.bag,data.bag.size(),Game.C.GUARDS.size()-1):
+		return false
+	for id in data.bag:
+		if id not in data.lineup:
+			return false
 	if not data.get("cards") is Array or not integers(data.cards,data.cards.size(),Game.Tactics.CARDS.size()-1):
 		return false
 	if data.cards.size()>Game.Tactics.CARDS.size() or data.speed_mod<=0:
 		return false
-	if not integers(data.get("escapes"),3,500000) or not integers(data.get("hits_by_kind"),7,100_000_000_000):
+	if not integers(data.get("escapes"),3,500000) or not integers(data.get("hits_by_kind"),Game.C.HERO_SOURCE+1,100_000_000_000):
 		return false
 	if not data.get("blocked") is Array or data.blocked.size()!=3:
 		return false
@@ -82,7 +89,7 @@ static func valid(data: Dictionary) -> bool:
 			continue
 		if not unit is Dictionary or not unit.has_all(["kind","star","cd","kick","casts"]):
 			return false
-		if not integers([unit.kind],1,5) or not integers([unit.star],1,5,1) or not integers([unit.casts],1,1_000_000_000):
+		if not unit.kind is int or unit.kind not in data.lineup or not integers([unit.star],1,5,1) or not integers([unit.casts],1,1_000_000_000):
 			return false
 		if not unit.cd is float or not unit.kick is float or not is_finite(unit.cd) or not is_finite(unit.kick):
 			return false
@@ -99,13 +106,20 @@ static func restore(raw: String):
 			data.depth=1
 		if not data.has("routes"):
 			data.routes=[]
+		if not data.has("lineup"):
+			# Up through 0.14 there were six guards, followed by the hero.
+			data.lineup=Game.C.DEFAULT_LINEUP.duplicate()
+			if data.get("mastery") is Array and data.mastery.size()==6:
+				data.mastery=data.mastery+[1,1,1]
+			if data.get("hits_by_kind") is Array and data.hits_by_kind.size()==7:
+				data.hits_by_kind=data.hits_by_kind.slice(0,6)+[0,0,0,data.hits_by_kind[6]]
 		if not data.has("hits_by_kind"):
-			data.hits_by_kind = [0,0,0,0,0,0,0]
+			data.hits_by_kind = [0,0,0,0,0,0,0,0,0,0]
 		if not data.has("escapes"):
 			data.escapes = [0,0,0]
 	if not data is Dictionary or not valid(data):
 		return null
-	var g := Game.new(1,Game.Campaign.region(data.mission),data.hero,data.mission%5)
+	var g := Game.new(1,Game.Campaign.region(data.mission),data.hero,data.mission%5,data.lineup)
 	Game.Trials.setup(g,data.kind,data.start_day,data.depth)
 	for key in INTS+FLOATS+ARRAYS:
 		g.set(key,data[key])

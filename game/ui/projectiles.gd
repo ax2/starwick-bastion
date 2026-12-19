@@ -90,6 +90,24 @@ func missile(from: Vector2,to: Vector2,kind: int,star: int,a: float,c: Color):
 			draw_circle(at,9*size,Color("418734",opacity))
 			draw_circle(at+side*3+d*4,5*size,Color("f3ffb9",opacity))
 			draw_line(at+13*d,at+19*d,Color(GOLD,opacity),11,true)
+		6:
+			draw_line(at-64*d,at+12*d,tint,8*size,true)
+			draw_line(at-59*d,at+12*d,Color(Color.WHITE,opacity),3,true)
+			ice_crystal(at+d*6,d,28*size,c,opacity)
+			for wing in [-1,1]:
+				draw_line(at-7*d,at+side*wing*16-19*d,tint,5,true)
+		7:
+			for j in range(3):
+				var center := at-d*(21+j*16)
+				draw_arc(center,(22+5*j)*size,d.angle()-.98,d.angle()+.98,16,Color(c.lightened(j*.23),opacity*(1-j*.15)),5,true)
+			mark(at+6*d,13,Color(Color.WHITE,opacity))
+		8:
+			for wing in [-1,1]:
+				for j in range(3):
+					var start := at-d*j*11
+					var end: Vector2 = start+side*wing*(26-4*j)-22*d
+					draw_line(start,end,tint,6-j,true)
+			ice_crystal(at,d,16*size,c,opacity)
 	if strong and quality==2:
 		for j in [-1,1]:
 			mark(at-d*len*.8+side*18*j,6*opacity,Color(Color.WHITE,opacity))

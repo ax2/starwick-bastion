@@ -19,7 +19,8 @@ func report_menu(cy: float):
 	button("back",Rect2(82,y+995,556,84),"返回","blue",29)
 
 func score_panel(y: float):
-	var order := [0,1,2,3,4,5,6]
+	var order: Array = game.lineup.duplicate()
+	order.append(C.HERO_SOURCE)
 	order.sort_custom(func(a,b): return game.hits_by_kind[a]>game.hits_by_kind[b])
 	var total := 0
 	for n in game.hits_by_kind:
@@ -28,11 +29,11 @@ func score_panel(y: float):
 	for i in range(7):
 		var id: int = order[i]
 		var v := y+311+i*88
-		var data = C.GUARDS[id] if id<6 else Tactics.HEROES[game.tactics.hero]
+		var data = C.GUARDS[id] if id<C.HERO_SOURCE else Tactics.HEROES[game.tactics.hero]
 		var amount: int = game.hits_by_kind[id]
 		var pct := 100.0*amount/maxi(1,total)
 		panel(Rect2(59,v-40,602,81),Color("20395b" if i==0 else "172c4e"),GOLD if i==0 and amount else EDGE,16)
-		sprite("guard",id if id<6 else 6+game.tactics.hero,Vector2(111,v),78)
+		sprite("guard" if id<C.HERO_SOURCE else "leader",id if id<C.HERO_SOURCE else game.tactics.hero,Vector2(111,v),78)
 		label(data.name,213,v-14,25,CREAM,113)
 		label(str(amount),436,v-14,25,Color(data.color),180)
 		label("%.1f%%"%pct,589,v,25,GOLD if i==0 else BLUE,118)
@@ -42,7 +43,7 @@ func score_panel(y: float):
 
 func perks_panel(y: float):
 	var hero = Tactics.HEROES[game.tactics.hero]
-	sprite("guard",6+game.tactics.hero,Vector2(105,y+318),92)
+	sprite("leader",game.tactics.hero,Vector2(105,y+318),92)
 	label("%s Lv.%d   ·   %s × %d"%[hero.name,game.tactics.level,hero.skill,game.tactics.uses],395,y+295,27,GOLD,474)
 	var name: String = Growth.TALENTS[game.talent-1][0] if game.talent>0 else "未激活"
 	var bonus := "天赋  "+name+"   ·   攻速 × %.2f"%(game.speed_mod*game.tactics.attack_factor())

@@ -16,7 +16,7 @@ func trials_menu(cy: float):
 	var details = [
 		["最高 %d 波"%profile.p.best,"每五波更换战场与首领，难度持续增长。","暂停后可撤离，保留已经守住的波次。"],
 		[best,"连续击破巨像、女皇和魔龙。","每战后选一次赐福，任一首领突破即失败。"],
-		[record,data[0]+"  ·  "+data[1],"固定种子与英雄，不带入养成和补给。"]
+		[record,data[0]+"  ·  "+data[1],"固定英雄与阵容，不带养成和补给。"]
 	]
 	for j in range(3):
 		var v := y+249+j*224
@@ -28,7 +28,7 @@ func trials_menu(cy: float):
 		draw_texture_rect([ROAD,LAVA,FROZEN][j],draw_r,false,Color("93a7cc"))
 		glow(draw_r.get_center(),77,Color(color,.75))
 		if j==2:
-			sprite("guard",6+day%3,draw_r.get_center(),118)
+			sprite("leader",day%3,draw_r.get_center(),118)
 		else:
 			sprite("rift",[7,8][j],draw_r.get_center(),123)
 		label(Trials.NAMES[j+1],335,v-74,32,color,212)
@@ -50,7 +50,8 @@ func create_run(seed_value: int,place: int,step: int,selected_hero: int,automati
 		selected_hero=day%3
 		seed_value=day*479+19
 		place=day%3
-	var run := Game.new(seed_value,place,selected_hero,step)
+	var picks: Array = C.DEFAULT_LINEUP if trial==Trials.Kind.DAILY else profile.p.lineup
+	var run := Game.new(seed_value,place,selected_hero,step,picks)
 	Trials.setup(run,trial,day,expedition_depth)
 	if trial!=Trials.Kind.DAILY:
 		Growth.prepare(run,profile.p)

@@ -19,7 +19,7 @@ godot --headless --path game --import
 godot --path game
 ```
 
-1. 选择「开始守卫」。把第二排的青羽拖到左上角的青羽，获得一名二星猎手。点空位即可在指定位置召唤下一名守卫。备战没有倒计时。
+1. 选择「开始守卫」。把第二排中间的守卫拖到左上角的同伴，获得一名二星守卫。点空位即可在指定位置召唤下一名守卫。备战没有倒计时。
 2. 点击「迎战」。同种同星合成，最高五星。不同守卫换位，空位可移动。也可以依次点两个格子代替拖动。选中守卫后可回收晶石。
 3. 本列优先开火，跨列支援通常只有 60% 伤害。点击敌人让射程内的守卫集火，再点一次取消。三星解锁专长，五星跨列全伤。
 4. 红色列亮起时，在该列合成或在读条结束前打掉首领 34% 的最大生命可打断施法。右下角的英雄技能需要蓄满能量，可在英雄页开启自动施放。
@@ -40,8 +40,8 @@ godot --path game
 | 星海远征 | 三个战区共九波，沿途从六座浮岛中选择航线，承担两波风险以获得补给、强化或宝藏。击破三位首领可解锁下一阶，最高 20 阶。 |
 | 试炼 · 无尽长夜 | 每 5 波更换战区与首领。完成至少一波后可以在暂停界面主动撤离结算。 |
 | 试炼 · 首领连战 | 连续击破三名首领。首领突破即失败，通关记录最快时间。 |
-| 试炼 · 每日挑战 | 按 UTC 日期固定种子、英雄和规则，局外养成与补给不生效。 |
-| 英雄与工坊 | 3 位英雄各 30 级、6 名守卫各 20 级、3 项研究、3 个天赋和 6 件遗物。可同时装备两件遗物。 |
+| 试炼 · 每日挑战 | 按 UTC 日期固定种子、阵容、英雄和规则，局外养成与补给不生效。 |
+| 英雄与工坊 | 3 位英雄各 30 级、9 名守卫各 20 级、3 项研究、3 个天赋和 6 件遗物。可同时装备两件遗物。 |
 | 星港集市 | 只使用游戏金币。每日礼盒、轮换折扣、出战补给、离线矿场与成就奖励。无联网和真实支付。 |
 
 **战场反馈**　金色数字带 `!` 表示明显克制，`↓` 代表伤害受抵抗。城墙上的红色警示会标出即将被突破的路线。暂停后打开「战况」，或在结算页选择「查看战报」，可查阅有效伤害、强化、航线和每路突破次数。
@@ -69,11 +69,31 @@ godot --headless --path game --script res://tests/checkpoint.gd
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/stars.gd -- --balance --extended
 godot --headless --path game --script res://tests/sunspire.gd -- --simulate
+godot --headless --path game --script res://tests/lineup.gd -- --simulate
+godot --headless --path game --script res://tests/lineup.gd -- --finale
 godot --headless --path game --script res://tests/simulate.gd -- --campaign
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 ```
 
 模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
+
+## 编队与召唤
+
+<p>
+  <img src="docs/formation.png" width="31%" alt="九名守卫与三星预览">
+  <img src="docs/custom.png" width="31%" alt="开战前按己方阵容匹配敌人的伤害倍率">
+  <img src="docs/contribution.png" width="31%" alt="六名出战守卫和英雄的伤害贡献">
+</p>
+
+主城点「编队」，选两名守卫交换后保存。首发三人按左右顺序入场，最左侧再复制一人到中间格。下三名轮换守卫和首发三人共同组成召唤池，每组六次召唤六人各出现一次。候补不上场。备战界面显示当前阵容中对每种预告敌人的最高伤害倍率，实际输出还受射速、星级和状态影响。
+
+| 守卫 | 特点 | 三星效果 |
+| --- | --- | --- |
+| 逐光 | 穿透主目标后方最近两名同路敌人 | 穿透伤害从 58% 提高到 82% |
+| 潮歌 | 攻击时让上下左右的非琴师队友减少 0.14 秒冷却 | 每次减少 0.23 秒 |
+| 夜鸦 | 给目标施加 2.4 秒紫色标记，守卫后续直接命中伤害提高 18% | 易伤提高到 28% |
+
+旧存档自动保留训练等级、战役星数和续战时的英雄伤害。新守卫从 1 级开始，全部可免费编队。初始阵容可以在「编队 → 恢复默认 → 保存阵容」找回。
 
 ## 曜沙古城
 
@@ -114,5 +134,5 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 - `game/core` 负责固定步长战斗、数值与存档，`game/ui` 负责绘制、特效和交互，`game/tests` 包含机制、操作、存储、模拟与截图用例。
 - 项目代码、自制音频与原创图像采用 [MIT](LICENSE)。美术由内置 ImageGen 生成。
 - [Starwick SC](game/fonts) 是 Noto Sans SC 的中文子集，遵循 [SIL OFL 1.1](game/credits/OFL.txt)。用 `tools/font.py` 和 Noto Sans SC 可变字体重建，依赖 fontTools。
-- [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。可加 `--weapons` 仅生成五种新武器的音色。
+- [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。可加 `--weapons` 仅生成八种武器的音色，或用 `--vanguard` 仅生成逐光、潮歌、夜鸦的音色。
 - [Godot 引擎许可](game/credits/Godot.txt) 与 [第三方声明](game/credits/Godot-third-party.txt) 随附。

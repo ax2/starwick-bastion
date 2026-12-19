@@ -12,9 +12,10 @@ var mission := 0
 var contract: Array
 var reward_claimed := false
 var focus_id := -1
-var hits_by_kind := [0,0,0,0,0,0,0]
+var lineup: Array
+var hits_by_kind := [0,0,0,0,0,0,0,0,0,0]
 var escapes := [0,0,0]
-var mastery := [1,1,1,1,1,1]
+var mastery := [1,1,1,1,1,1,1,1,1]
 var power_mod := 1.0
 var speed_mod := 1.0
 var cold_mod := 1.0
@@ -61,7 +62,8 @@ var boss_type := -1
 var cluster_lane := 0
 var record_fx := true
 
-func _init(seed_value := 1, place := 0, hero := 0, step := 0) -> void:
+func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT_LINEUP) -> void:
+	lineup = picks.duplicate() if C.valid_lineup(picks) else C.DEFAULT_LINEUP.duplicate()
 	tactics = Tactics.new(seed_value,hero)
 	if hero==0:
 		max_gate += 2
@@ -75,7 +77,7 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0) -> void:
 	rng.seed = seed_value
 	board.resize(9)
 	for i in [0,1,2,4]:
-		board[i] = new_unit([0,1,2,0,0][i])
+		board[i] = new_unit(lineup[0 if i==4 else i])
 	refill()
 
 func starred(id: int) -> bool:
@@ -89,7 +91,7 @@ func emit(fx: Dictionary) -> void:
 		events.append(fx)
 
 func refill() -> void:
-	var pack := [0,1,2,3,4,5]
+	var pack := lineup.duplicate()
 	for i in range(pack.size() - 1,0,-1):
 		var pick := rng.randi_range(0,i)
 		var temp = pack[i]
@@ -208,7 +210,7 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 	var f := {"id":ordinal,"kind":kind,"lane":lane,"p":pos,"hp":hp,"full":hp,
 		"speed":d.speed*C.REGIONS[region].speed*contract[3],"stun":0.0,"combo":0.0,"phase":0,"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
 		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5,
-		"shell":2 if kind==10 else 0,"dash":kind==11,"haste":0.0}
+		"shell":2 if kind==10 else 0,"dash":kind==11,"haste":0.0,"mark":0.0,"exposed":0.0}
 	if self.kind==Trials.Kind.DAILY and start_day%4==0:
 		f.speed *= 1.25
 	if self.kind==Trials.Kind.VOYAGE and Trials.Voyage.active(self)==4:
@@ -247,6 +249,8 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 		value *= 1.5
 	if f.chill>0 and starred(Stars.LOTUS):
 		value *= 1.10
+	if f.mark>0:
+		value *= 1.0+f.exposed
 	if f.armor > 0:
 		value *= 1.28
 	if f.combo<=0:
@@ -288,7 +292,7 @@ func react(f: Dictionary, combo: int) -> void:
 	reactions[combo] += 1
 	f.combo = 0.55
 	if starred(Stars.SHARDS):
-		damage(f,f.full*(.015 if C.boss(f.kind) else .05),6)
+		damage(f,f.full*(.015 if C.boss(f.kind) else .05),C.HERO_SOURCE)
 	emit({"type":"reaction","combo":combo,"p":f.p,"lane":f.lane,"kind":C.REACTIONS[combo][2]})
 
 func stop_cast() -> void:
@@ -300,7 +304,7 @@ func stop_cast() -> void:
 		if C.boss(f.kind):
 			f.stun = 1.2
 			if starred(Stars.COUNTER):
-				damage(f,f.full*.08,6)
+				damage(f,f.full*.08,C.HERO_SOURCE)
 
 func boss_action(f: Dictionary) -> void:
 	# Telegraph twice, at 78% and 36%. A merge on the marked lane breaks the cast.
@@ -392,6 +396,16 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 			target.stun = maxf(target.stun,.32 if C.boss(target.kind) else .85)
 		elif k==5:
 			target.poison = maxf(target.poison,power*.512)
+	match k:
+		6: pierce(target,power,elite)
+		7: inspire(index,elite)
+		8:
+			if target.hp>0:
+				# A basic hit may refresh the mark, but cannot prolong elite strength.
+				var amount := .28 if elite else .18
+				if target.mark<=0 or target.exposed<=amount:
+					target.exposed=amount
+					target.mark=2.4
 	if k not in [1,3,4]:
 		return
 	var jumps := 0
@@ -406,6 +420,29 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 				break
 		elif k != 3 and target.lane == other.lane and absf(other.p-target.p)<(281 if elite and k==4 else 170):
 			strike(other,k,power*0.55)
+
+func pierce(target: Dictionary,power: float,elite: bool) -> void:
+	var behind := []
+	for other in foes:
+		if other.hp>0 and other.lane==target.lane and other.p<target.p:
+			behind.append(other)
+	behind.sort_custom(func(a,b): return a.p>b.p)
+	var origin: float = target.p
+	for i in range(mini(2,behind.size())):
+		var other: Dictionary = behind[i]
+		emit({"type":"pierce","lane":other.lane,"p":other.p,"y":origin,"kind":6})
+		strike(other,6,power*(.82 if elite else .58))
+		origin=other.p
+
+func inspire(index: int,elite: bool) -> void:
+	for near in [index-3,index+3,index-1,index+1]:
+		if near<0 or near>=board.size() or absi(near%3-index%3)>1:
+			continue
+		var ally = board[near]
+		if ally==null or ally.kind==7 or ally.cd<=0:
+			continue
+		ally.cd=maxf(0,ally.cd-(.23 if elite else .14))
+		emit({"type":"inspire","slot":index,"other":near,"kind":7})
 
 func collect_dead() -> void:
 	for i in range(foes.size()-1,-1,-1):
@@ -434,7 +471,7 @@ func advance_enemy(f: Dictionary) -> void:
 			damage(f,f.fire,1)
 		if f.venom > 0:
 			damage(f,f.poison,5)
-	for key in ["burn","venom","armor","chill","stun","combo","haste"]:
+	for key in ["burn","venom","armor","chill","stun","combo","haste","mark"]:
 		f[key] = maxf(0,f[key]-DT)
 	if f.hp <= 0:
 		return
@@ -486,7 +523,7 @@ func finish_wave() -> void:
 		return
 	var grant: bool = wave%3==2 if kind==Trials.Kind.VOYAGE else wave%2==0
 	if grant or kind==Trials.Kind.RUSH:
-		tactics.offer()
+		tactics.offer(lineup)
 		if not tactics.offered.is_empty():
 			state = "draft"
 			return
@@ -528,7 +565,7 @@ func skill() -> bool:
 			for enemy in foes:
 				var boss: bool = C.boss(enemy.kind)
 				var multiplier := 1.35 if boss and starred(Stars.JUDGMENT) else 1.0
-				damage(enemy,(285 if boss else 80)*rate*mult*multiplier,6)
+				damage(enemy,(285 if boss else 80)*rate*mult*multiplier,C.HERO_SOURCE)
 				if starred(Stars.SUNMARK):
 					enemy.armor=maxf(enemy.armor,3.5)
 		1:
@@ -536,7 +573,7 @@ func skill() -> bool:
 			for enemy in foes:
 				enemy.stun = seconds*.5 if C.boss(enemy.kind) else seconds
 				enemy.chill = enemy.stun+2.4
-				damage(enemy,41*rate*mult*(1.65 if starred(Stars.TIDE) else 1.0),6)
+				damage(enemy,41*rate*mult*(1.65 if starred(Stars.TIDE) else 1.0),C.HERO_SOURCE)
 		2:
 			mana += 22 if starred(Stars.STOCKPILE) else 12
 			tactics.buff = 6.0*minf(mult,1.5)

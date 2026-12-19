@@ -37,10 +37,12 @@ func _init(seed_value: int, who: int):
 	hero = who
 	rng.seed = seed_value + 89613
 
-func offer():
+func offer(lineup := [0,1,2,3,4,5]):
 	offered.clear()
 	var pool := []
 	for n in range(CARDS.size()):
+		if (n==11 and 3 not in lineup) or (n==8 and 2 not in lineup and hero!=1):
+			continue
 		if n not in earned:
 			pool.append(n)
 	if pool.size()<3:

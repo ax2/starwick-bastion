@@ -1,4 +1,4 @@
-extends "res://ui/star_view.gd"
+extends "res://ui/formation.gd"
 
 const Book = preload("res://core/checkpoint.gd")
 var pending
@@ -18,6 +18,7 @@ var region := 0
 var hero := 0
 var auto_skill := false
 var book_tab := 0
+var guard_page := 0
 var foe_page := 0
 var show_elite := false
 var result_stars := 0
@@ -200,6 +201,8 @@ func draw_home():
 	label(Tactics.HEROES[hero].name+"  Lv.%d"%profile.p.leaders[hero],hero_pos.x,hero_pos.y+73,24,CREAM,192,6)
 	if profile.p.stock[0]==0:
 		mark(Vector2(549,h-120),15,GOLD)
+	button("formation",Rect2(441,y-260,207,86),"       编队","blue",30)
+	sprite("guard",profile.p.lineup[0],Vector2(490,y-224),91)
 	button("voyage",Rect2(441,y-160,207,86),"       远征","dark",30)
 	sprite("isle",4,Vector2(490,y-130+4*sin(t*1.8)),99)
 	if profile.p.equipped:
@@ -230,6 +233,9 @@ func draw_panel():
 		label("从本波起点继续，保留阵容与赐福",360,cy+131,24,BLUE,527)
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
+		return
+	if modal=="formation":
+		formation_menu(cy)
 		return
 	if modal=="constellation":
 		star_menu(cy,hero)
@@ -323,7 +329,7 @@ func draw_panel():
 			var peak: int = game.hits_by_kind.max()
 			var lead: int = game.hits_by_kind.find(peak)
 			var hero_name: String = Tactics.HEROES[game.tactics.hero].name
-			var top_name: String = C.GUARDS[lead].name if lead<6 else hero_name
+			var top_name: String = C.GUARDS[lead].name if lead<C.HERO_SOURCE else hero_name
 			var stat := "战场详情   >"
 			if peak>0:
 				stat="主力  %s    ·    伤害 %d    ·    查看战报   >"%[top_name,peak]
@@ -446,7 +452,9 @@ func guide(cy: float):
 		button("back",Rect2(91,y+947,538,85),"返回","blue")
 		return
 	var entries := [0,1,2,3,4,5]
-	if book_tab==1 and foe_page:
+	if book_tab==0 and guard_page:
+		entries=[6,7,8]
+	elif book_tab==1 and foe_page:
 		entries=[10,11,12]
 	elif book_tab==2:
 		entries=[6,7,8,9]
@@ -472,8 +480,13 @@ func guide(cy: float):
 		button("foe_page",Rect2(60,y+937,318,85),"前一页   2 / 2" if foe_page else "下一页   1 / 2","mint",26)
 		button("back",Rect2(395,y+937,258,85),"返回","blue",28)
 	elif book_tab==0:
-		button("evolution",Rect2(60,y+932,318,85),"一星守卫" if show_elite else "三星进阶","mint",26)
-		button("back",Rect2(392,y+932,264,85),"返回","blue")
+		if guard_page:
+			label("逐光的长枪命中目标后，向上再穿两名敌人",360,y+628,24,CREAM,575)
+			label("潮歌帮助上下左右的守卫，琴师之间不互充",360,y+696,24,TEAL,575)
+			label("紫色鸦印持续 2.4 秒，趁机点选敌人集火",360,y+764,24,CREAM,575)
+		button("guard_page",Rect2(60,y+932,198,85),"前页 2 / 2" if guard_page else "后页 1 / 2","blue",24)
+		button("evolution",Rect2(269,y+932,202,85),"一星守卫" if show_elite else "三星进阶","mint",25)
+		button("back",Rect2(482,y+932,174,85),"返回","blue",26)
 		label("五星可全威力跨列支援",360,y+1040,21,GOLD)
 	else:
 		button("back",Rect2(91,y+947,538,85),"返回","blue")
@@ -483,6 +496,7 @@ func open_info(name: String):
 	modal = name
 	if name=="guide":
 		book_tab = 0
+		guard_page = 0
 		foe_page = 0
 		show_elite = false
 
@@ -570,6 +584,18 @@ func dispatch(key: String):
 		"report":
 			report_page=0
 			open_info("report")
+		"formation":
+			load_roster(profile.p.lineup)
+			open_info("formation")
+		"default_roster": load_roster(C.DEFAULT_LINEUP)
+		"save_roster":
+			if profile.update({"lineup":roster.slice(0,6)}):
+				go_back()
+				notify_player("已保存阵容    ·    下一场生效",h*.48)
+				audio.play("merge")
+			else:
+				notify_player("保存失败，原阵容已保留",h*.5)
+		"guard_page": guard_page=1-guard_page
 		"foe_page": foe_page=1-foe_page
 		"evolution": show_elite = not show_elite
 		"guide","settings","help","heroes","workshop": open_info(key)
@@ -594,7 +620,9 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if modal=="constellation":
+			if modal=="formation" and key.begins_with("pick"):
+				exchange(int(key.right(1)))
+			elif modal=="constellation":
 				star_action(key,hero)
 			elif key.begins_with("report_tab") and modal=="report":
 				report_page=int(key.right(1))

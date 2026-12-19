@@ -176,7 +176,7 @@ func target_at(p: Vector2) -> int:
 func effects():
 	for e in fx:
 		var a: float = e.age/e.life
-		var c := Color(C.GUARDS[e.kind].color) if e.get("kind",9)<6 else GOLD
+		var c := Color(C.GUARDS[e.kind].color) if e.get("kind",C.HERO_SOURCE)<C.HERO_SOURCE else GOLD
 		match e.type:
 			"summon":
 				flare(rowpos(e.slot),a,74,c)
@@ -196,6 +196,20 @@ func effects():
 				var from := rowpos(e.slot)-Vector2(0,22)
 				var dest := track(e.lane,e.p)
 				missile(from,dest,e.kind,e.star,a,c)
+			"pierce":
+				var begin := track(e.lane,e.y)
+				var end := track(e.lane,e.p)
+				draw_line(begin,end,Color(c,.45*(1-a)),15,true)
+				draw_line(begin,end,Color(Color.WHITE,1-a),4,true)
+				mark(begin.lerp(end,minf(1,a*1.7)),16*(1-a),GOLD)
+			"inspire":
+				var origin := rowpos(e.slot)
+				var dest := rowpos(e.other)
+				var note := origin.lerp(dest,minf(1,a*1.4))
+				note.y-=sin(a*PI)*28
+				glow(note,41,Color(c,.84*(1-a)))
+				mark(note,13*(1-a),c)
+				draw_arc(dest,30+18*a,0,TAU,18,Color(c,.7*(1-a)),3,true)
 			"arc":
 				bolt(track(e.x,e.y),track(e.lane,e.p),c,a)
 			"hit":
@@ -310,6 +324,15 @@ func monster(f):
 			var loc := p+Vector2(-13+j*26,44)
 			gem(loc,11,INK)
 			gem(loc,8,TEAL)
+	if f.mark>0:
+		var seal := p+Vector2(0,44 if not boss else 63)
+		var purple := Color("eb96ff")
+		gem(seal,16,INK)
+		gem(seal,12,purple)
+		gem(seal,7,INK)
+		mark(seal,5,Color.WHITE)
+		for side in [-1,1]:
+			draw_line(seal+Vector2(11*side,0),seal+Vector2(side*25,-7),purple,4,true)
 	if f.haste>0:
 		for j in [-1,1]:
 			var loc := p+Vector2(49*j,13+fposmod(t*83,18))
@@ -430,7 +453,7 @@ func commands():
 		var ready: bool = kit.energy>=100.0
 		var data = Tactics.HEROES[kit.hero]
 		button("skill",Rect2(480,y+62,214,94),"","gold" if ready else "blue")
-		sprite("guard",6+kit.hero,Vector2(526,y+103),79)
+		sprite("leader",kit.hero,Vector2(526,y+103),79)
 		var msg: String = data.skill if ready else "%d%%"%int(kit.energy)
 		label(msg,619,y+96,28,INK if ready else CREAM,120)
 		meter(Rect2(566,y+120,102,14),kit.energy/100.0,TEAL)
@@ -541,7 +564,7 @@ func draw_forecast():
 			headline += "    第 %d 阶"%game.depth
 		panel(Rect2(66,y-169,588,362),Color("0d203ef5"),GOLD,32,3)
 		label(headline,360,y-116,39,GOLD)
-		sprite("guard",game.tactics.hero+6,Vector2(193,y+7),113)
+		sprite("leader",game.tactics.hero,Vector2(193,y+7),113)
 		label(Tactics.HEROES[game.tactics.hero].name,193,y+88,23,TEAL)
 		label("迎战",356,y+7,26,BLUE)
 		var boss: int = def.boss if game.kind!=2 else 6
@@ -549,7 +572,7 @@ func draw_forecast():
 		label(C.FOES[boss].name,524,y+88,23,RED)
 		label(desc,360,y+150,24,CREAM,548)
 		return
-	panel(Rect2(71,y-155,578,324),Color("0d203ef5"),GOLD,32,3)
+	panel(Rect2(71,y-155,578,365),Color("0d203ef5"),GOLD,32,3)
 	label(game.contract[0],360,y-102,40,GOLD)
 	title_rule(y-57,348)
 	for i in range(3):
@@ -557,4 +580,10 @@ func draw_forecast():
 		var k: int = def.group[i] if i<2 else def.boss
 		sprite("rift",k,Vector2(x,y+7),92)
 		label(C.FOES[k].name,x,y+75,24,CREAM)
-	label(def.tip if game.mission%5==0 else game.contract[1],360,y+126,24,TEAL,545)
+		var best := C.best_affinity(game.lineup,k)
+		var rate: float = C.GUARDS[best].vs[k]
+		label("%s ×%.2f"%[C.GUARDS[best].name,rate],x,y+112,22,TEAL,154)
+	var tip_text: String=game.contract[1]
+	if game.mission%5==0:
+		tip_text="上方列出已编队守卫中的最高克制倍率"
+	label(tip_text,360,y+166,23,BLUE,540)

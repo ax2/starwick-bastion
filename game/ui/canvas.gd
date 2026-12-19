@@ -13,6 +13,7 @@ const FROZEN = preload("res://art/glacier.png")
 const SUNSPIRE = preload("res://art/sunspire.png")
 const SANDPACK = preload("res://art/sandpack.png")
 const LAVA = preload("res://art/caldera.png")
+const VANGUARD = preload("res://art/vanguard.png")
 const ASCENDED = preload("res://art/ascended.png")
 const PORTRAITS = preload("res://art/portraits.png")
 const FRIEND = preload("res://art/guard.png")
@@ -27,6 +28,7 @@ const TEAL = Color("82f8e0")
 const RED = Color("ff9790")
 const EDGE = Color("50658c")
 const CUTS = {
+	"vanguard":[[0,507,1007,1536],[0,475,1024]],
 	"sand":[[0,615,1254],[0,622,1254]],
 	"isle":[[0,512,1024,1536],[0,512,1024]],
 	"portrait":[[0,724,1448,2172],[0,724]],
@@ -134,9 +136,26 @@ func gem(p: Vector2,r: float,c: Color):
 	draw_colored_polygon(PackedVector2Array([p+Vector2.UP*r,p+Vector2.RIGHT*r,p+Vector2.DOWN*r,p+Vector2.LEFT*r]),c)
 
 func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
-	if group=="rift" and idx>=9:
+	if group=="leader":
+		group="guard"
+		idx+=6
+	elif group in ["guard","elite"] and idx>=6:
+		idx-=6 if group=="guard" else 3
+		group="vanguard"
+	elif group=="rift" and idx>=9:
 		group="sand"
 		idx-=9
+	if group=="vanguard" and idx in [3,4]:
+		# The tip of the raised spear and the lower hem of the adjacent dress
+		# occupy the same columns on different rows of the atlas.
+		var split := 645
+		var full := Rect2(0,475,544,549) if idx==3 else Rect2(475,475,532,549)
+		var factor := sz/full.size.y
+		var origin := p-full.size*factor*.5
+		for src in ([Rect2(0,475,544,split-475),Rect2(0,split,475,1024-split)] if idx==3 else [Rect2(544,475,463,split-475),Rect2(475,split,532,1024-split)]):
+			var dst := Rect2(origin+(src.position-full.position)*factor,src.size*factor)
+			draw_texture_rect_region(VANGUARD,dst,src,tint)
+		return
 	var key := group+str(idx)
 	if not sprites.has(key):
 		var lines = CUTS.isle if group in ["solar","lunar","cog"] else CUTS[group]
@@ -156,7 +175,7 @@ func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 			rect.position.x = [0,311,627,924][col]
 			rect.size.x = [311,316,297,330][col]
 		var atlas := AtlasTexture.new()
-		atlas.atlas = {"sand":SANDPACK,"solar":SOLAR,"lunar":LUNAR,"cog":COG,"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
+		atlas.atlas = {"vanguard":VANGUARD,"sand":SANDPACK,"solar":SOLAR,"lunar":LUNAR,"cog":COG,"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
 		atlas.region = rect
 		atlas.filter_clip = true
 		sprites[key] = atlas
