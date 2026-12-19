@@ -1,5 +1,12 @@
 extends "res://ui/field.gd"
 
+const Profile = preload("res://core/profile.gd")
+const Campaign = preload("res://core/campaign.gd")
+var profile
+var save_file := Profile.DEFAULT_PATH
+var map_area := 0
+var reward := {}
+var current_stage := 0
 var mode := "home"
 var modal := ""
 var previous := ""
@@ -17,7 +24,35 @@ func _ready():
 	get_tree().quit_on_go_back = false
 	init_canvas()
 	add_child(audio)
+	profile = Profile.new(save_file)
+	var p = profile.p
+	current_stage = p.stage
+	region = Campaign.region(current_stage)
+	hero = p.hero
+	auto_skill = p.auto
+	audio.music_on = p.music
+	audio.enabled = p.sound
+	theme_fx = p.particles
+	show_damage = p.numbers
+	rumble = p.shake
 	audio.score("dawn")
+	if profile.notice!="":
+		notify_player(profile.notice,h/2)
+
+func remember():
+	if not profile.update({"stage":current_stage,"hero":hero,"auto":auto_skill,
+		"music":audio.music_on,"sound":audio.enabled,"particles":theme_fx,
+		"numbers":show_damage,"shake":rumble}):
+		notify_player("进度保存失败，原存档保留",h*.5)
+
+func select_stage(id: int):
+	if not Campaign.room(id,profile.p.stars):
+		notify_player("先守住前一关",h-149)
+		return
+	current_stage = id
+	region = Campaign.region(id)
+	modal = ""
+	remember()
 
 func home():
 	mode = "home"
@@ -38,11 +73,12 @@ func new_battle():
 	shake = 0
 	accum = 0
 	fx.clear()
-	game = Game.new(ui_seed if ui_seed else randi(),region,hero)
+	game = Game.new(ui_seed if ui_seed else randi(),region,hero,current_stage%Campaign.WIDTH)
 	game.tactics.automatic = auto_skill
 	audio.score("siege")
 
 func done():
+	reward = profile.settle(game)
 	result_stars = 0
 	if game.state=="won":
 		result_stars = 1 + int(game.gate >= game.max_gate*0.5) + int(game.gate==game.max_gate)
@@ -84,25 +120,34 @@ func _draw():
 
 func draw_home():
 	sky()
-	var ty := h*.11 - minf(32,position.y/scale.y*.42)
+	var ty := h*.132 - minf(32,position.y/scale.y*.42)
+	panel(Rect2(19,24,267,65),Color("061531d9"),Color("6985aa"),26)
+	icon(0,54,56,48)
+	label(str(profile.p.gold),123,56,27,GOLD,100)
+	label("Lv. %d"%profile.level(),223,56,24,TEAL,105)
 	label("星 炬 堡 垒",360,ty,79,CREAM,612,15)
 	label("S T A R W I C K    B A S T I O N",360,ty+70,23,GOLD,628,6)
 	button("settings",Rect2(614,28,81,82),"","dark")
 	icon(12,655,66,51)
 	var y := h-318
 	panel(Rect2(72,y-52,576,230),Color("08182bea"),Color("c7a05c"),30,3)
-	var d = C.REGIONS[region]
-	label("%s    ·    %s"%[d.name,d.difficulty],360,y,29,CREAM,353)
+	var d = Campaign.LEVELS[current_stage]
+	label(Campaign.index_label(current_stage)+"   "+d[0],360,y,30,CREAM,357)
+	interactive("map",Rect2(178,y-43,364,86))
 	button("prev",Rect2(90,y-39,80,85),"<","blue",38)
 	button("next",Rect2(550,y-39,80,85),">","blue",38)
 	button("battle",Rect2(112,y+47,496,105),"开始守卫","gold",40,5)
-	button("heroes",Rect2(52,h-122,195,88),"英雄","blue",28,13)
-	button("guide",Rect2(262,h-122,195,88),"图鉴","dark",28,6)
-	button("help",Rect2(472,h-122,195,88),"指南","dark",28,4)
+	button("heroes",Rect2(28,h-122,158,89),"英雄","blue",27,13)
+	button("map_menu",Rect2(196,h-122,158,89),"战役","blue",27,15)
+	button("guide",Rect2(365,h-122,158,89),"图鉴","dark",27,6)
+	button("help",Rect2(533,h-122,158,89),"指南","dark",27,4)
 	sprite("guard",6+hero,Vector2(121,h-437),143)
 
 func draw_panel():
 	var cy := h*.5
+	if modal=="map":
+		campaign_menu(cy)
+		return
 	if modal=="heroes":
 		hero_menu(cy)
 		return
@@ -112,7 +157,7 @@ func draw_panel():
 	if modal=="guide":
 		guide(cy)
 		return
-	var height: float = {"pause":500,"outcome":628,"settings":684,"help":730,"exit":344,"credits":520}.get(modal,430)
+	var height: float = {"pause":500,"outcome":729,"settings":684,"help":730,"exit":344,"credits":520}.get(modal,430)
 	var y: float = cy-height*.5
 	panel(Rect2(45,y,630,height),NIGHT,GOLD,34,3)
 	panel(Rect2(55,y+10,610,height-20),Color.TRANSPARENT,Color("415880"),26,2)
@@ -156,12 +201,48 @@ func draw_panel():
 			label("击退 %d     合成 %d     守卫 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
 			label("城防剩余 %d / %d    ·    用时 %d 秒"%[game.gate,game.max_gate,ceili(game.elapsed)],360,y+372,25,TEAL)
 			label("城防完好，取得三星！" if result_stars==3 else "留意薄弱路线，合成可清除同列敌人",360,y+438,26,GOLD,541)
-			button("home",Rect2(93,y+500,244,87),"返回主城","blue",28)
-			button("battle",Rect2(379,y+500,244,87),"再战一次","gold",28)
+			var msg := "金币 +%d     经验 +%d"%[reward.gold,reward.xp]
+			if reward.first:
+				msg = "首次守住！  "+msg
+			label(msg if reward.saved else "未能保存，本局暂未结算",360,y+511,28,GOLD,545)
+			button("home",Rect2(78,y+593,179,88),"主城","blue",27)
+			button("battle",Rect2(267,y+593,179,88),"再战","blue",27)
+			var go: bool = result_stars>0 and current_stage%5<4 and reward.saved
+			button("forward" if go else "map",Rect2(456,y+593,183,88),"下一关" if go else "战役","gold",27)
 		"exit":
 			label("当前战斗将会结束",360,y+180,28,CREAM)
 			button("back",Rect2(96,y+228,246,80),"取消","blue")
 			button("exit",Rect2(375,y+228,246,80),"退出","red")
+
+func campaign_menu(cy: float):
+	var y := cy-549
+	panel(Rect2(28,y,664,1098),NIGHT,GOLD,31,3)
+	label("战役航图",360,y+62,42,GOLD)
+	button("map_left",Rect2(61,y+119,86,81),"<","blue",34)
+	button("map_right",Rect2(570,y+119,86,81),">","blue",34)
+	label("第 %d 章    %s"%[map_area+1,["云岸星桥","霜月冰峡","熔谷龙巢"][map_area]],360,y+155,32,CREAM,410)
+	for j in range(5):
+		var id := map_area*5+j
+		var at := y+302+133*j
+		var data = Campaign.LEVELS[id]
+		var unlocked := Campaign.room(id,profile.p.stars)
+		var r := Rect2(60,at-59,600,118)
+		interactive("mission"+str(id),r)
+		panel(r,Color("1d365e") if unlocked else Color("101d34"),GOLD if current_stage==id else EDGE,21,3)
+		label(Campaign.index_label(id),122,at,27,GOLD if unlocked else BLUE,97)
+		label(data[0],340,at-23,28,CREAM if unlocked else BLUE,329)
+		label(data[1],340,at+23,22,BLUE,342)
+		if unlocked:
+			var stars: int = profile.p.stars[id]
+			if stars>0:
+				for k in range(3):
+					sprite("item",2,Vector2(542+k*37,at),38,Color.WHITE if k<stars else EDGE)
+			else:
+				label("选关",578,at,25,TEAL)
+		else:
+			label("未解锁",578,at,22,EDGE)
+	label("本章首关可直接挑战    ·    已获 %d / 45 星"%profile.stars(),360,y+936,24,TEAL,596)
+	button("back",Rect2(74,y+983,574,80),"返回","gold")
 
 func hero_menu(cy: float):
 	var y := cy-520
@@ -237,7 +318,7 @@ func guide(cy: float):
 		label(d.hint,392,v+22,23,CREAM,395)
 	if book_tab==2:
 		label("预警时在红色列合成可打断施法",360,y+660,27,RED)
-		label("4 秒内削去 34% 最大生命也可打断",360,y+716,25,CREAM)
+		label("读条时削去 34% 最大生命也可打断",360,y+716,25,CREAM)
 	button("back",Rect2(91,y+947,538,85),"返回","blue")
 
 func open_info(name: String):
@@ -249,8 +330,19 @@ func open_info(name: String):
 func dispatch(key: String):
 	match key:
 		"battle": new_battle()
-		"prev": region = (region+2)%3
-		"next": region = (region+1)%3
+		"prev": select_stage(((region+2)%3)*5)
+		"next": select_stage(((region+1)%3)*5)
+		"map","map_menu":
+			map_area = region
+			if modal=="outcome":
+				home()
+			open_info("map")
+		"map_left": map_area = (map_area+2)%3
+		"map_right": map_area = (map_area+1)%3
+		"forward":
+			if Campaign.room(current_stage+1,profile.p.stars):
+				select_stage(current_stage+1)
+				new_battle()
 		"home","retire": home()
 		"start":
 			selected = -1
@@ -278,7 +370,9 @@ func dispatch(key: String):
 			else:
 				notify_player("至少保留一名守卫",board_y-90)
 		_:
-			if key.begins_with("hero"):
+			if key.begins_with("mission"):
+				select_stage(int(key.trim_prefix("mission")))
+			elif key.begins_with("hero"):
 				hero = int(key.right(1))
 				audio.play("deploy")
 			elif key.begins_with("card") and modal=="draft":
@@ -296,6 +390,9 @@ func dispatch(key: String):
 					2: theme_fx = not theme_fx
 					3: show_damage = not show_damage
 					4: rumble = not rumble
+
+	if key=="auto" or key.begins_with("hero") or key.begins_with("toggle"):
+		remember()
 
 func try_summon(idx: int):
 	if game.summon(idx):

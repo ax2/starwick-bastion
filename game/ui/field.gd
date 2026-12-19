@@ -392,11 +392,11 @@ func draw_forecast():
 	var y := board_y*.52
 	var def = C.REGIONS[game.region]
 	panel(Rect2(71,y-155,578,324),Color("0d203ef5"),GOLD,32,3)
-	label(def.name,360,y-102,40,GOLD)
+	label(game.contract[0],360,y-102,40,GOLD)
 	title_rule(y-57,348)
 	for i in range(3):
 		var x := 200+i*160
 		var k: int = def.group[i] if i<2 else def.boss
 		sprite("rift",k,Vector2(x,y+7),92)
 		label(C.FOES[k].name,x,y+75,24,CREAM)
-	label(def.tip,360,y+126,24,TEAL,545)
+	label(def.tip if game.mission%5==0 else game.contract[1],360,y+126,24,TEAL,545)

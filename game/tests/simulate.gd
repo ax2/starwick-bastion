@@ -16,8 +16,8 @@ func act(g) -> void:
 				weak = i
 		g.sell(weak)
 
-func run_sim(n: int, cadence: int, region := 0) -> Array:
-	var g = Game.new(n,region)
+func run_sim(n: int, cadence: int, region := 0, stage := 0, hero := 0) -> Array:
+	var g = Game.new(n,region,hero,stage)
 	g.record_fx = false
 	g.start()
 	g.tactics.automatic = cadence>0
@@ -32,6 +32,18 @@ func run_sim(n: int, cadence: int, region := 0) -> Array:
 	return [g.state, g.gate,g.wave,g.kills,g.merges, g.gate==g.max_gate,roundi(g.elapsed)]
 
 func _init():
+	if "--campaign" in OS.get_cmdline_user_args():
+		for m in range(15):
+			var wins := 0
+			var perfect := 0
+			for h in range(3):
+				for trial in range(3):
+					var r := run_sim(1+trial,37,int(m/5.0),m%5,h)
+					wins += int(r[0]=="won")
+					perfect += int(r[5])
+			print("mission=",m," wins=",wins,"/9 perfect=",perfect)
+		quit()
+		return
 	for area in range(3):
 		for interval in [0,100,28]:
 			var wins := 0

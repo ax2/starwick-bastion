@@ -25,6 +25,7 @@ func _initialize():
 
 func run():
 	app = load("res://main.tscn").instantiate()
+	app.save_file = ""
 	root.add_child(app)
 	app.ui_seed = 8
 	app.audio.enabled=false
@@ -34,6 +35,10 @@ func run():
 	await tap("book1")
 	expect(app.book_tab==1,"enemy book")
 	await tap("back")
+	await tap("map_menu")
+	await tap("mission1")
+	expect(app.modal=="map" and app.current_stage==0,"unbeaten chapter lock")
+	await tap("mission0")
 	await tap("heroes")
 	await tap("hero2")
 	await tap("auto")

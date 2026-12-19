@@ -1,4 +1,8 @@
 extends RefCounted
+const Campaign = preload("res://core/campaign.gd")
+var mission := 0
+var contract: Array
+var reward_claimed := false
 const C = preload("res://core/catalog.gd")
 const Tactics = preload("res://core/tactics.gd")
 var tactics: Tactics
@@ -39,12 +43,17 @@ var boss_type := -1
 var cluster_lane := 0
 var record_fx := true
 
-func _init(seed_value := 1, place := 0, hero := 0) -> void:
+func _init(seed_value := 1, place := 0, hero := 0, step := 0) -> void:
 	tactics = Tactics.new(seed_value,hero)
 	if hero==0:
 		max_gate += 2
 		gate = max_gate
 	region = place
+	mission = place*Campaign.WIDTH + step
+	contract = Campaign.LEVELS[mission]
+	mana += contract[5]
+	if mission in [9,14]:
+		cast_limit = 3.0
 	rng.seed = seed_value
 	board.resize(9)
 	for i in [0,1,2,4]:
@@ -80,10 +89,14 @@ func start_wave() -> void:
 		queue[i] = config.boss if queue[i]>=6 else config.order[queue[i]]
 	if region>0 and wave>1:
 		queue.append_array(config.group)
+	if mission==3:
+		queue = contract[4]+queue
+	else:
+		queue.append_array(contract[4])
 	spawned = 0
 	spawn_cd = 0.15
 	rest = 0
-	rate = (1.0 + 0.27 * (wave-1)) * config.hp
+	rate = (1.0 + 0.27 * (wave-1)) * config.hp*contract[2]
 	emit({"type":"wave","wave":wave})
 
 func price() -> int:
@@ -157,9 +170,11 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 	var d = C.FOES[kind]
 	var hp: float = d.hp * rate
 	if kind>=6:
+		if mission==4:
+			hp *= 1.4
 		boss_type = kind
 	var f := {"id":ordinal,"kind":kind,"lane":lane,"p":pos,"hp":hp,"full":hp,
-		"speed":d.speed*C.REGIONS[region].speed,"stun":0.0,"combo":0.0,"phase":0,"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
+		"speed":d.speed*C.REGIONS[region].speed*contract[3],"stun":0.0,"combo":0.0,"phase":0,"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
 		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5}
 	foes.append(f)
 	return f
@@ -365,14 +380,15 @@ func choose(index: int) -> bool:
 	tactics.offered.clear()
 	if card==2:
 		max_gate += 3
-		gate = mini(max_gate,gate+5)
+		if mission!=13:
+			gate = mini(max_gate,gate+5)
 	state = "live"
 	advance_wave()
 	return true
 
 func advance_wave():
 	wave += 1
-	mana += 10
+	mana += 4 if mission==7 else 10
 	start_wave()
 
 func skill() -> bool:

@@ -19,6 +19,7 @@ func check():
 	target = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(target)
 	app = load("res://main.tscn").instantiate()
+	app.save_file = ""
 	root.add_child(app)
 	app.ui_seed = 8
 	app.set_process(false)
@@ -57,6 +58,8 @@ func check():
 		if app.modal=="outcome":
 			break
 	await save_frame("outcome")
+	app.dispatch("map")
+	await save_frame("map")
 	app.dispatch("home")
 	app.dispatch("heroes")
 	await save_frame("heroes")
