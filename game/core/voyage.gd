@@ -37,7 +37,7 @@ static func tune(b):
 	var area = C.REGIONS[b.region]
 	b.queue = C.WAVES[LAYOUT[n]].duplicate()
 	for i in range(b.queue.size()):
-		b.queue[i] = area.boss if b.queue[i]>=6 else area.order[b.queue[i]]
+		b.queue[i] = area.boss if C.boss(b.queue[i]) else area.order[b.queue[i]]
 	if b.region>0:
 		b.queue.append_array(area.group)
 	b.rate = (1.15+.32*n+.019*n*n)*scale(b.depth)

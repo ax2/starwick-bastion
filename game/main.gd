@@ -18,6 +18,7 @@ var region := 0
 var hero := 0
 var auto_skill := false
 var book_tab := 0
+var foe_page := 0
 var show_elite := false
 var result_stars := 0
 
@@ -351,7 +352,7 @@ func campaign_menu(cy: float):
 	label("战役航图",360,y+62,42,GOLD)
 	button("map_left",Rect2(61,y+119,86,81),"<","blue",34)
 	button("map_right",Rect2(570,y+119,86,81),">","blue",34)
-	label("第 %d 章    %s"%[map_area+1,["云岸星桥","霜月冰峡","熔谷龙巢"][map_area]],360,y+155,32,CREAM,410)
+	label("第 %d 章    %s"%[map_area+1,Campaign.CHAPTERS[map_area]],360,y+155,32,CREAM,410)
 	for j in range(5):
 		var id := map_area*5+j
 		var at := y+302+133*j
@@ -372,7 +373,7 @@ func campaign_menu(cy: float):
 				label("选关",578,at,25,TEAL)
 		else:
 			label("未解锁",578,at,22,EDGE)
-	label("本章首关可直接挑战    ·    已获 %d / 45 星"%profile.stars(),360,y+936,24,TEAL,596)
+	label("本章首关可直接挑战    ·    已获 %d / %d 星"%[profile.stars(),Campaign.max_stars()],360,y+936,24,TEAL,596)
 	button("back",Rect2(74,y+983,574,80),"返回","gold")
 
 func hero_menu(cy: float):
@@ -444,10 +445,15 @@ func guide(cy: float):
 		label("伤害带 ! 表示克制，带 ↓ 表示抵抗",360,y+912,23,BLUE,571)
 		button("back",Rect2(91,y+947,538,85),"返回","blue")
 		return
-	for i in range(3 if book_tab==2 else 6):
+	var entries := [0,1,2,3,4,5]
+	if book_tab==1 and foe_page:
+		entries=[10,11,12]
+	elif book_tab==2:
+		entries=[6,7,8,9]
+	for i in range(entries.size()):
 		var v := y+266+i*115
 		panel(Rect2(65,v-53,590,106),Color("1c3257"),Color("36527b"),18)
-		var k := i+6 if book_tab==2 else i
+		var k: int = entries[i]
 		var d = C.GUARDS[k] if book_tab==0 else C.FOES[k]
 		var evolved := book_tab==0 and show_elite
 		var sheet := "elite" if evolved else ("guard" if book_tab==0 else "rift")
@@ -457,9 +463,15 @@ func guide(cy: float):
 		label(subtitle,493,v-20,23,TEAL,236)
 		label(C.ELITE[k] if evolved else d.hint,392,v+22,23,CREAM,430)
 	if book_tab==2:
-		label("预警时在红色列合成可打断施法",360,y+660,27,RED)
-		label("读条时削去 34% 最大生命也可打断",360,y+716,25,CREAM)
-	if book_tab==0:
+		label("预警时在红色列合成可打断施法",360,y+770,27,RED)
+		label("读条时削去 34% 最大生命也可打断",360,y+826,25,CREAM)
+	if book_tab==1:
+		if foe_page:
+			label("双层蓝环代表甲壳，紫色箭头代表加速",360,y+665,24,TEAL,569)
+			label("流沙狐在半途突进，提前布置冰法",360,y+719,24,CREAM,564)
+		button("foe_page",Rect2(60,y+937,318,85),"前一页   2 / 2" if foe_page else "下一页   1 / 2","mint",26)
+		button("back",Rect2(395,y+937,258,85),"返回","blue",28)
+	elif book_tab==0:
 		button("evolution",Rect2(60,y+932,318,85),"一星守卫" if show_elite else "三星进阶","mint",26)
 		button("back",Rect2(392,y+932,264,85),"返回","blue")
 		label("五星可全威力跨列支援",360,y+1040,21,GOLD)
@@ -471,6 +483,7 @@ func open_info(name: String):
 	modal = name
 	if name=="guide":
 		book_tab = 0
+		foe_page = 0
 		show_elite = false
 
 func dispatch(key: String):
@@ -495,15 +508,15 @@ func dispatch(key: String):
 			quality = (quality+1)%3
 			apply_quality()
 			remember()
-		"prev": select_stage(((region+2)%3)*5)
-		"next": select_stage(((region+1)%3)*5)
+		"prev": select_stage(posmod(region-1,Campaign.CHAPTERS.size())*Campaign.WIDTH)
+		"next": select_stage((region+1)%Campaign.CHAPTERS.size()*Campaign.WIDTH)
 		"map","map_menu":
 			map_area = region
 			if modal=="outcome":
 				home()
 			open_info("map")
-		"map_left": map_area = (map_area+2)%3
-		"map_right": map_area = (map_area+1)%3
+		"map_left": map_area = posmod(map_area-1,Campaign.CHAPTERS.size())
+		"map_right": map_area = (map_area+1)%Campaign.CHAPTERS.size()
 		"forward":
 			if Campaign.room(current_stage+1,profile.p.stars):
 				select_stage(current_stage+1)
@@ -557,6 +570,7 @@ func dispatch(key: String):
 		"report":
 			report_page=0
 			open_info("report")
+		"foe_page": foe_page=1-foe_page
 		"evolution": show_elite = not show_elite
 		"guide","settings","help","heroes","workshop": open_info(key)
 		"auto":

@@ -70,7 +70,7 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0) -> void:
 	mission = place*Campaign.WIDTH + step
 	contract = Campaign.LEVELS[mission]
 	mana += contract[5]
-	if mission in [9,14]:
+	if mission in [9,14,19]:
 		cast_limit = 3.0
 	rng.seed = seed_value
 	board.resize(9)
@@ -110,10 +110,10 @@ func start_wave() -> void:
 	var config = C.REGIONS[region]
 	queue = C.WAVES[(wave-1) % C.WAVES.size()].duplicate()
 	for i in range(queue.size()):
-		queue[i] = config.boss if queue[i]>=6 else config.order[queue[i]]
+		queue[i] = config.boss if C.boss(queue[i]) else config.order[queue[i]]
 	if region>0 and wave>1:
 		queue.append_array(config.group)
-	if mission==3:
+	if mission in [3,16,18]:
 		queue = contract[4]+queue
 	else:
 		queue.append_array(contract[4])
@@ -201,13 +201,14 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 	ordinal += 1
 	var d = C.FOES[kind]
 	var hp: float = d.hp * rate
-	if kind>=6:
+	if C.boss(kind):
 		if mission==4:
 			hp *= 1.4
 		boss_type = kind
 	var f := {"id":ordinal,"kind":kind,"lane":lane,"p":pos,"hp":hp,"full":hp,
 		"speed":d.speed*C.REGIONS[region].speed*contract[3],"stun":0.0,"combo":0.0,"phase":0,"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
-		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5}
+		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5,
+		"shell":2 if kind==10 else 0,"dash":kind==11,"haste":0.0}
 	if self.kind==Trials.Kind.DAILY and start_day%4==0:
 		f.speed *= 1.25
 	if self.kind==Trials.Kind.VOYAGE and Trials.Voyage.active(self)==4:
@@ -223,7 +224,7 @@ func damage(f: Dictionary, amount: float, kind: int,affinity:=0) -> void:
 	var dealt := maxi(0,roundi(minf(amount,f.hp)))
 	hits_by_kind[kind] += dealt
 	f.hp -= amount
-	if f.kind>=6 and cast_lane>=0:
+	if C.boss(f.kind) and cast_lane>=0:
 		cast_hp -= amount
 		if cast_hp<=0 and f.hp>0:
 			stop_cast()
@@ -232,7 +233,15 @@ func damage(f: Dictionary, amount: float, kind: int,affinity:=0) -> void:
 
 func strike(f: Dictionary, kind: int, power: float) -> void:
 	var value: float = power * C.GUARDS[kind].vs[f.kind]
-	if f.kind>=6 and tactics.has(7):
+	if f.shell>0:
+		if kind==4:
+			f.shell=0
+		else:
+			f.shell-=1
+			value*=.40
+		if f.shell==0:
+			emit({"type":"shatter","lane":f.lane,"p":f.p})
+	if C.boss(f.kind) and tactics.has(7):
 		value *= 1.55
 	if f.chill>0 and tactics.has(8):
 		value *= 1.5
@@ -255,7 +264,7 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 				if nearby.id!=f.id and nearby.lane==f.lane and absf(f.p-nearby.p)<260:
 					damage(nearby,blast,1)
 		elif kind==3 and f.chill>0:
-			f.stun = .42 if f.kind>=6 else 1.15
+			f.stun = .42 if C.boss(f.kind) else 1.15
 			f.chill = 0.0
 			react(f,2)
 		elif kind==0 and f.armor>0:
@@ -279,7 +288,7 @@ func react(f: Dictionary, combo: int) -> void:
 	reactions[combo] += 1
 	f.combo = 0.55
 	if starred(Stars.SHARDS):
-		damage(f,f.full*(.015 if f.kind>=6 else .05),6)
+		damage(f,f.full*(.015 if C.boss(f.kind) else .05),6)
 	emit({"type":"reaction","combo":combo,"p":f.p,"lane":f.lane,"kind":C.REACTIONS[combo][2]})
 
 func stop_cast() -> void:
@@ -288,7 +297,7 @@ func stop_cast() -> void:
 	cast_left = 0.0
 	cast_lane = -1
 	for f in foes:
-		if f.kind>=6:
+		if C.boss(f.kind):
 			f.stun = 1.2
 			if starred(Stars.COUNTER):
 				damage(f,f.full*.08,6)
@@ -317,6 +326,10 @@ func boss_action(f: Dictionary) -> void:
 		8:
 			gate = maxi(0,gate-2)
 			blocked[lane] = 3.0
+		9:
+			gate=maxi(0,gate-2)
+			for shift in [1,2]:
+				spawn(10,(lane+shift)%3,minf(f.p,450))
 	emit({"type":"breach","lane":lane})
 
 func focus(id: int) -> bool:
@@ -376,7 +389,7 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 		if k==1:
 			target.fire = maxf(target.fire,power*.20)
 		elif k==2 and unit.casts%3==0:
-			target.stun = maxf(target.stun,.32 if target.kind>=6 else .85)
+			target.stun = maxf(target.stun,.32 if C.boss(target.kind) else .85)
 		elif k==5:
 			target.poison = maxf(target.poison,power*.512)
 	if k not in [1,3,4]:
@@ -400,7 +413,7 @@ func collect_dead() -> void:
 		if f.hp <= 0:
 			if focus_id==f.id:
 				focus_id = -1
-			if f.kind>=6:
+			if C.boss(f.kind):
 				cast_lane = -1
 				boss_type = -1
 			kills += 1
@@ -421,7 +434,7 @@ func advance_enemy(f: Dictionary) -> void:
 			damage(f,f.fire,1)
 		if f.venom > 0:
 			damage(f,f.poison,5)
-	for key in ["burn","venom","armor","chill","stun","combo"]:
+	for key in ["burn","venom","armor","chill","stun","combo","haste"]:
 		f[key] = maxf(0,f[key]-DT)
 	if f.hp <= 0:
 		return
@@ -431,7 +444,7 @@ func advance_enemy(f: Dictionary) -> void:
 		f.poison = 0.0
 	if f.stun>0:
 		return
-	if f.kind>=6:
+	if C.boss(f.kind):
 		boss_action(f)
 		if cast_lane>=0:
 			return
@@ -443,10 +456,26 @@ func advance_enemy(f: Dictionary) -> void:
 				if ally.hp > 0 and ally.venom <= 0 and absf(ally.p-f.p)<260:
 					ally.hp = minf(ally.full,ally.hp+22*rate)
 					emit({"type":"heal","lane":ally.lane,"p":ally.p})
+	if f.kind==12:
+		f.cast-=DT
+		if f.cast<=0:
+			f.cast+=3.0
+			if f.venom<=0:
+				for ally in foes:
+					if ally.hp>0 and absf(ally.p-f.p)<275:
+						ally.haste=2.0
+				emit({"type":"haste","p":f.p,"lane":f.lane})
+	if f.dash and f.p>=435:
+		f.dash=false
+		if f.chill<=0:
+			emit({"type":"dash","p":f.p,"lane":f.lane})
+			f.p+=155
+		else:
+			emit({"type":"pin","p":f.p,"lane":f.lane})
 	var pace := 1.0
 	if f.chill>0:
 		pace=.40 if starred(Stars.WINDBITE) else .51
-	f.p += f.speed*DT*pace
+	f.p += f.speed*DT*pace*(1.24 if f.haste>0 else 1.0)
 
 func finish_wave() -> void:
 	if total>0 and wave >= total:
@@ -497,7 +526,7 @@ func skill() -> bool:
 			if starred(Stars.DAWNLIGHT) and mission!=13:
 				gate = mini(max_gate,gate+1)
 			for enemy in foes:
-				var boss: bool = enemy.kind>=6
+				var boss: bool = C.boss(enemy.kind)
 				var multiplier := 1.35 if boss and starred(Stars.JUDGMENT) else 1.0
 				damage(enemy,(285 if boss else 80)*rate*mult*multiplier,6)
 				if starred(Stars.SUNMARK):
@@ -505,7 +534,7 @@ func skill() -> bool:
 		1:
 			var seconds := 4.0 if starred(Stars.WINTER) else 3.0
 			for enemy in foes:
-				enemy.stun = seconds*.5 if enemy.kind>=6 else seconds
+				enemy.stun = seconds*.5 if C.boss(enemy.kind) else seconds
 				enemy.chill = enemy.stun+2.4
 				damage(enemy,41*rate*mult*(1.65 if starred(Stars.TIDE) else 1.0),6)
 		2:
@@ -539,7 +568,7 @@ func tick() -> void:
 			if spawned%3==0:
 				cluster_lane = rng.randi_range(0,2)
 			var lane := (cluster_lane+spawned)%3
-			if k >= 6:
+			if C.boss(k):
 				lane = 1
 			spawn(k,lane)
 			spawned += 1
@@ -566,10 +595,10 @@ func tick() -> void:
 			if focus_id==f.id:
 				focus_id = -1
 			gate = maxi(0,gate-C.FOES[f.kind].hit)
-			if f.kind>=6:
+			if C.boss(f.kind):
 				cast_lane = -1
 				boss_type = -1
-				if kind in [Trials.Kind.RUSH,Trials.Kind.VOYAGE]:
+				if kind in [Trials.Kind.RUSH,Trials.Kind.VOYAGE] or mission==19:
 					gate = 0
 			escapes[f.lane] += 1
 			leaks += 1

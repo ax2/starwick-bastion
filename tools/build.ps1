@@ -8,8 +8,17 @@ $root = Split-Path $PSScriptRoot -Parent
 $game = Join-Path $root 'game'
 $build = Join-Path $root "builds/$Stage"
 function Invoke-StarwickEngine {
-    & $Godot --headless --path $game @args
-    if ($LASTEXITCODE -ne 0) { throw "Godot failed with exit code $LASTEXITCODE" }
+    $hasError = $false
+    $verified = $false
+    $isTest = $args -contains '--script'
+    & $Godot --headless --path $game @args 2>&1 | ForEach-Object {
+        $line = [string] $_
+        if ($line -match 'ERROR:|Parse Error:|Compile Error:') { $hasError = $true }
+        if ($line -match '^[A-Z]+ [1-9][0-9]* checks, 0 failures$') { $verified = $true }
+        Write-Output $line
+    }
+    if ($LASTEXITCODE -ne 0 -or $hasError) { throw "Godot reported an error (exit $LASTEXITCODE)" }
+    if ($isTest -and !$verified) { throw "A test suite did not report a successful result" }
 }
 if ($Stage -in '.', '..') { throw 'Expected a stage name' }
 Invoke-StarwickEngine --import
@@ -20,6 +29,7 @@ Invoke-StarwickEngine --script res://tests/trials.gd
 Invoke-StarwickEngine --script res://tests/checkpoint.gd
 Invoke-StarwickEngine --script res://tests/voyage.gd
 Invoke-StarwickEngine --script res://tests/stars.gd
+Invoke-StarwickEngine --script res://tests/sunspire.gd
 $win = Join-Path $build 'Windows'
 New-Item -Path $win -ItemType Directory -Force | Out-Null
 Invoke-StarwickEngine --export-release Windows "$win/StarwickBastion.exe"

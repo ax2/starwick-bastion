@@ -19,7 +19,7 @@ func run_sim(n: int, cadence: int, region := 0, stage := 0, hero := 0) -> Array:
 
 func _init():
 	if "--campaign" in OS.get_cmdline_user_args():
-		for m in range(15):
+		for m in range(Game.Campaign.LEVELS.size()):
 			var wins := 0
 			var perfect := 0
 			for h in range(3):
@@ -30,7 +30,7 @@ func _init():
 			print("mission=",m," wins=",wins,"/9 perfect=",perfect)
 		quit()
 		return
-	for area in range(3):
+	for area in range(Game.C.REGIONS.size()):
 		for interval in [0,100,28]:
 			var wins := 0
 			var gate := 0

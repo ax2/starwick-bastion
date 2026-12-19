@@ -1,5 +1,6 @@
 extends RefCounted
 const WIDTH = 5
+const CHAPTERS = ["云岸星桥","霜月冰峡","熔谷龙巢","曜沙古城"]
 # Each chapter has an independent entrance. Each later encounter needs one clear.
 # [name, rule, HP multiplier, speed multiplier, reinforcements, supply change]
 const LEVELS = [
@@ -17,8 +18,16 @@ const LEVELS = [
 	["流火河岸","狼骑与铁卫同时压境",1.02,1.02,[1,3],8],
 	["余烬暗道","开局仅有 24 晶石",1.04,1.0,[2,2],-12],
 	["禁疗祭坛","城防恢复失效，骨医增援",1.10,1.0,[4,3],10],
-	["赤渊之眼","龙息加快，龙群引来更多铁卫",1.16,1.04,[3,2,3],18]
+	["赤渊之眼","龙息加快，龙群引来更多铁卫",1.16,1.04,[3,2,3],18],
+	["曜沙古城","铜锤碎壳，霜铃阻止突进",1.0,1.0,[],0],
+	["沙狐风道","两只流沙狐抢先进场",1.12,1.04,[11,11],4],
+	["琉璃回廊","每波增援两只双层砂甲虫",1.30,1.025,[10,10],6],
+	["鸣砂高塔","祭司领队，施毒阻止加速",1.53,1.07,[12,3],6],
+	["日蚀王庭","狮王吟唱 3 秒，突破即失败",1.80,1.10,[10,11,12],8]
 ]
+
+static func max_stars() -> int:
+	return LEVELS.size()*3
 
 static func region(id: int) -> int:
 	return int(id/float(WIDTH))

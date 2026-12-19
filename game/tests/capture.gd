@@ -195,7 +195,50 @@ func check():
 		await save_frame("next_depth")
 	await effects_fixture()
 	await star_fixture()
+	await desert_run()
 	quit()
+
+func desert_run():
+	app.home()
+	app.ui_seed=12
+	app.hero=0
+	app.profile.update({"leaders":[8,8,8],"units":[6,6,6,6,6,6],"research":[2,2,2],
+		"gear":[2,2,2,2,2,2],"slots":[1,3],"talent":1,"constellations":[2,0,0,1,0,0,2,0,0]})
+	app.select_stage(15)
+	app.dispatch("map_menu")
+	await save_frame("desert_map")
+	app.dispatch("back")
+	app.dispatch("guide")
+	app.dispatch("book1")
+	app.dispatch("foe_page")
+	await save_frame("desert_guide")
+	app.dispatch("book2")
+	await save_frame("boss_guide")
+	app.dispatch("back")
+	app.dispatch("battle")
+	await save_frame("desert")
+	app.dispatch("start")
+	app.game.tactics.automatic=true
+	var seen=false
+	var warned=false
+	for frame in range(7000):
+		if app.modal=="draft":
+			app.dispatch("card0")
+		if frame%35==0:
+			Bot.act(app.game)
+		app._process(1.0/30)
+		if not seen and app.game.wave>=2 and app.game.foes.size()>=7:
+			await save_frame("sun_fight")
+			seen=true
+		if not warned and app.game.cast_lane>=0:
+			await save_frame("eclipse")
+			warned=true
+		if app.modal=="outcome":
+			await save_frame("desert_finish")
+			print("SUN END ",app.game.state," gate=",app.game.gate," interrupts=",app.game.interrupted," kills=",app.game.kills)
+			break
+	if not warned or app.modal!="outcome":
+		push_error("Missing sun boss phase or outcome")
 
 # Test-only account to exercise all three progression thresholds and portraits.
 func star_fixture():

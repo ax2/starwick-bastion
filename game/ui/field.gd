@@ -22,7 +22,10 @@ func rowpos(i: int) -> Vector2:
 	return Vector2(168+192*(i%3),board_y+78+int(i/3.0)*111)
 
 func track(lane: int,progress: float) -> Vector2:
-	return Vector2(168+lane*192,155+(board_y-177)*progress/1000.0)
+	# The boss wave reserves a strip for cast instructions, even if the
+	# hero triggers a phase change immediately at the spawn point.
+	var entry := 268.0 if game!=null and game.boss_wave() else 155.0
+	return Vector2(168+lane*192,entry+(board_y-22-entry)*progress/1000.0)
 
 func tile(i: int) -> Rect2:
 	return Rect2(rowpos(i)-Vector2(91,52),Vector2(182,104))
@@ -68,6 +71,8 @@ func process_effects(delta: float):
 				e.life = 1.1
 				if rumble:
 					shake = 5
+			"haste","shatter","dash","pin":
+				e.life=.54
 			"reaction":
 				e.life = .69
 				audio.play("deploy")
@@ -141,13 +146,16 @@ func motes():
 			1:
 				mark(p,size*1.4,Color("c1edffd8"))
 				draw_circle(p,size*.65,Color("ffffffdf"))
+			3:
+				var drift := Vector2(fposmod(p.x+t*72,720),p.y)
+				draw_line(drift,drift+Vector2(8+4*size,2),Color("fff2a5a8"),size,true)
 			2:
 				glow(p,17,Color("ff77009f"))
 				draw_line(p,p+Vector2(-3,6),Color("ffce63d3"),size,true)
 
 func targeting(f):
 	var p := track(f.lane,f.p)
-	var outer := 77.0 if f.kind>=6 else 58.0
+	var outer := 77.0 if C.boss(f.kind) else 58.0
 	for j in range(4):
 		var angle := j*PI/2+t*1.8
 		draw_arc(p,outer,angle,angle+.86,12,INK,8,true)
@@ -160,7 +168,7 @@ func target_at(p: Vector2) -> int:
 	var best := INF
 	for f in game.foes:
 		var dist := p.distance_to(track(f.lane,f.p))
-		if dist<best and dist<(94 if f.kind>=6 else 75):
+		if dist<best and dist<(94 if C.boss(f.kind) else 75):
 			nearest = f.id
 			best = dist
 	return nearest
@@ -211,6 +219,17 @@ func effects():
 				resonance(p,e.combo,a)
 				flare(p,a,97,c)
 				label(C.REACTIONS[e.combo][0],p.x,p.y-60-a*75,30,Color(CREAM,1-a*.7),166,6)
+			"haste","shatter","dash","pin":
+				var pos := track(e.lane,e.p)
+				var word: String = {"haste":"疾行","shatter":"碎壳","dash":"突进","pin":"阻止突进"}[e.type]
+				var color := Color("dfa8ff") if e.type=="haste" else (TEAL if e.type=="pin" else GOLD)
+				if e.type=="dash":
+					var end := track(e.lane,e.p+155)
+					for j in [-1,1]:
+						draw_line(pos+Vector2(15*j,0),end+Vector2(15*j,0),Color(GOLD,1-a),7,true)
+				else:
+					flare(pos,a,108,color)
+				label(word,pos.x,maxf(123,pos.y-44-a*54),26,Color(color,1-a*.7),146,6)
 			"interrupt":
 				flare(track(e.lane,500),a,188,TEAL)
 				label("施法打断",360,board_y*.62-60*a,47,TEAL,420,8)
@@ -249,7 +268,7 @@ func hero_burst(which: int,a: float):
 		draw_arc(center,maxf(1,radius),0,TAU,72,Color(color,(1-a)*.67),8,true)
 		for j in range(17):
 			mark(center+Vector2.RIGHT.rotated(j*TAU/17+a)*radius,16*(1-a),Color.WHITE)
-	if a<.78:
+	if a<.78 and game.cast_lane<0:
 		var p := center+Vector2(0,32)
 		var slide: float = 1.0-pow(1.0-minf(1.0,a*7),3.0)
 		var x: float = p.x-117-255*(1-slide)
@@ -262,7 +281,7 @@ func hero_burst(which: int,a: float):
 func monster(f):
 	var p := track(f.lane,f.p)
 	var size := 109 if f.kind in [3,5] else 97
-	var boss: bool = f.kind >= 6
+	var boss: bool = C.boss(f.kind)
 	if boss:
 		size = 159
 	var phase: float = t*6+f.id*1.93
@@ -284,6 +303,18 @@ func monster(f):
 		meter(Rect2(p.x-36,y,72,11),f.hp/f.full,Color("ff5a63") if f.armor<=0 else Color("ffae52"))
 	if f.kind==4:
 		mark(p+Vector2(-35,-24),9,TEAL)
+	if f.shell>0:
+		draw_arc(p,50,0,TAU,38,Color("1a5d73"),6,true)
+		draw_arc(p,50,0,TAU,38,Color("8afaf3"),3,true)
+		for j in range(f.shell):
+			var loc := p+Vector2(-13+j*26,44)
+			gem(loc,11,INK)
+			gem(loc,8,TEAL)
+	if f.haste>0:
+		for j in [-1,1]:
+			var loc := p+Vector2(49*j,13+fposmod(t*83,18))
+			draw_polyline(PackedVector2Array([loc+Vector2(-9,-10),loc,loc+Vector2(9,-10)]),INK,7,true)
+			draw_polyline(PackedVector2Array([loc+Vector2(-9,-10),loc,loc+Vector2(9,-10)]),Color("eb96ff"),4,true)
 
 func ground_shadow(p: Vector2,radii: Vector2,c: Color):
 	draw_set_transform(p,0,radii)
@@ -352,16 +383,19 @@ func header():
 	icon(4,46,48,61)
 	meter(Rect2(83,52,148,18),game.gate/float(game.max_gate),Color("59e3b4") if game.gate>3 else Color("ff7772"))
 	label("城防  %d / %d"%[game.gate,game.max_gate],156,31,23,CREAM,159)
-	label("第 %d / %d 波"%[game.wave,game.total] if game.total>0 else "无尽  %d 波"%game.wave,355,35,30,GOLD,195)
-	meter(Rect2(264,64,182,12),float(game.spawned)/maxi(1,game.spawned+game.queue.size()),Color("fcb453"))
+	var name := "第 %d / %d 波"%[game.wave,game.total] if game.total>0 else "无尽  %d 波"%game.wave
+	var progress := float(game.spawned)/maxi(1,game.spawned+game.queue.size())
+	var color := Color("fcb453")
+	for f in game.foes:
+		if C.boss(f.kind):
+			progress=f.hp/f.full
+			name=C.FOES[f.kind].name+" %d%%"%ceili(progress*100.0)
+			color=Color("ff5e62")
+			break
+	label(name,355,35,30,GOLD,195)
+	meter(Rect2(258,62,194,16),progress,color)
 	button("speed",Rect2(472,13,103,77),"%d×"%speed,"blue",29)
 	button("pause",Rect2(585,13,118,77),"暂停","dark",26)
-	for f in game.foes:
-		if f.kind>=6:
-			panel(Rect2(126,112,468,63),Color("230f29ee"),RED,20)
-			label(C.FOES[f.kind].name,360,132,24,CREAM)
-			meter(Rect2(148,151,424,14),f.hp/f.full,Color("ff5e62"))
-			break
 
 func commands():
 	var y := h-184
@@ -422,9 +456,9 @@ func hazard():
 func warning_bar():
 	if game.cast_lane < 0:
 		return
-	var r := Rect2(36,178,648,93)
+	var r := Rect2(36,105,648,88)
 	panel(r,Color("410f29eb"),RED,22,3)
-	var spell: String = C.REGIONS[game.boss_type-6].hazard
+	var spell: String = C.REGIONS[game.region].hazard
 	label("%s     %.1f 秒"%[spell,game.cast_left],360,r.position.y+28,26,GOLD,568)
 	label("在红色列合成，或集中火力打断",360,r.position.y+62,24,CREAM,585)
 	meter(Rect2(57,r.end.y-8,606,10),game.cast_left/game.cast_limit,RED)
@@ -454,7 +488,7 @@ func onboarding():
 
 func draw_field():
 	var road := Rect2(0,0,720,board_y+16)
-	draw_texture_rect([ROAD,FROZEN,LAVA][game.region],road,false)
+	draw_texture_rect([ROAD,FROZEN,LAVA,SUNSPIRE][game.region],road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
 	motes()
 	hazard()
 	for x in [264,456]:
@@ -488,7 +522,7 @@ func draw_field():
 	if game.state=="ready":
 		draw_forecast()
 		onboarding()
-	elif intro>0:
+	elif intro>0 and game.cast_lane<0 and not fx.any(func(e):return e.type=="hero"):
 		var boss: bool = game.boss_wave()
 		var msg := "首领来袭" if boss else "第 %d 波"%game.wave
 		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)

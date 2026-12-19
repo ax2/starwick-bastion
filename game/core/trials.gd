@@ -42,11 +42,15 @@ static func tune(b):
 			Voyage.tune(b)
 		Kind.ENDLESS:
 			var chapter := int((w-1)/5.0)
-			b.region = chapter%3
+			b.region = chapter%C.REGIONS.size()
 			b.rate = 1.15 + .26*(w-1) + .027*pow(maxi(0,w-6),2)
 			b.queue = C.WAVES[(w-1)%5].duplicate()
+			if b.region==3:
+				for j in range(b.queue.size()):
+					if not C.boss(b.queue[j]):
+						b.queue[j]=C.REGIONS[3].order[b.queue[j]]
 			if w%5==0:
-				b.queue[0] = 6+b.region
+				b.queue[0] = C.REGIONS[b.region].boss
 			var extra := mini(16,chapter*2)
 			for i in range(extra):
 				b.queue.append((i+w+chapter)%6)

@@ -36,7 +36,7 @@ godot --path game
 
 | 入口 | 玩法 |
 | --- | --- |
-| 战役 | 云岸星桥、霜月冰峡、熔谷龙巢各 5 关，共 45 星。每章的首关都能直接尝试。 |
+| 战役 | 云岸星桥、霜月冰峡、熔谷龙巢、曜沙古城各 5 关，共 60 星。每章的首关都能直接尝试。 |
 | 星海远征 | 三个战区共九波，沿途从六座浮岛中选择航线，承担两波风险以获得补给、强化或宝藏。击破三位首领可解锁下一阶，最高 20 阶。 |
 | 试炼 · 无尽长夜 | 每 5 波更换战区与首领。完成至少一波后可以在暂停界面主动撤离结算。 |
 | 试炼 · 首领连战 | 连续击破三名首领。首领突破即失败，通关记录最快时间。 |
@@ -68,11 +68,16 @@ godot --headless --path game --script res://tests/trials.gd
 godot --headless --path game --script res://tests/checkpoint.gd
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/stars.gd -- --balance --extended
+godot --headless --path game --script res://tests/sunspire.gd -- --simulate
 godot --headless --path game --script res://tests/simulate.gd -- --campaign
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 ```
 
 模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
+
+## 曜沙古城
+
+从主城点击关卡左边的箭头即可从第一章切换至第四章。**铜锤**可以破除砂甲虫的双层护壳，**霜铃**让流沙狐失去中途突进机会，**荆棘**使中毒的鸣砂祭司无法为周围敌人加速。日蚀狮王会伤害城墙并召来两只砂甲虫，最后一关务必守住城门。无尽长夜的第 16 到 20 波同样经过这片沙漠。
 
 ## 英雄星盘
 

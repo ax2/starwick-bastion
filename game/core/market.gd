@@ -1,4 +1,5 @@
 extends RefCounted
+const Map = preload("res://core/campaign.gd")
 const Book = preload("res://core/checkpoint.gd")
 enum Start { BLOCKED, SAVED, GUEST }
 const Growth = preload("res://core/growth.gd")
@@ -170,7 +171,7 @@ static func medal(s,idx: int) -> Dictionary:
 	var target: int = track[3]*(level+1)
 	if idx not in [4,5]:
 		target += int(track[3]*level*(level+1)*.25)
-	var complete := idx==4 and target>45
+	var complete := idx==4 and target>Map.max_stars()
 	return {"value":value,"goal":target,"reward":track[4]+mini(90,level*5),
 		"ready":value>=target and not complete,"done":complete}
 

@@ -3,7 +3,7 @@ const Map = preload("res://core/campaign.gd")
 const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
-const VERSION = 2
+const VERSION = 3
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
 var p: Dictionary
@@ -48,7 +48,7 @@ func number(x) -> bool:
 	return (x is int or x is float) and is_finite(float(x)) and x>=0 and x<=5_000_000_000 and float(x)==floorf(float(x))
 
 func validate(src) -> Dictionary:
-	if not src is Dictionary or (src.get("version")!=1 and src.get("version")!=VERSION) or not src.has_all(["gold","stars","xp","stage","hero"]):
+	if not src is Dictionary or (src.get("version")!=1 and src.get("version")!=2 and src.get("version")!=VERSION) or not src.has_all(["gold","stars","xp","stage","hero"]):
 		return {}
 	var data := fresh()
 	for key in data:
@@ -64,6 +64,11 @@ func validate(src) -> Dictionary:
 				return {}
 			data[key] = val
 		elif data[key] is Array:
+			# The first three chapters retain their original mission IDs.
+			if key=="stars" and val is Array and src.version<3 and val.size()==15:
+				val=val.duplicate()
+				while val.size()<Map.LEVELS.size():
+					val.append(0)
 			if not val is Array or val.size()!=data[key].size():
 				return {}
 			for i in range(val.size()):

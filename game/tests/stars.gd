@@ -109,7 +109,7 @@ func records():
 	legacy.version=1
 	legacy.erase("constellations")
 	var migrated=s.validate(legacy)
-	expect(migrated.version==2 and migrated.constellations.count(0)==9,"version 1 migration")
+	expect(migrated.version==Save.VERSION and migrated.constellations.count(0)==9,"version 1 migration")
 	expect(not s.update({"constellations":[1,0,0,0,0,0,0,0,0]}),"cannot edit locked stars")
 	expect(S.choose(s,0,0).contains("解锁"),"locked UI")
 	for orbit in range(3):

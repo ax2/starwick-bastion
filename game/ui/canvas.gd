@@ -10,6 +10,8 @@ const COG = preload("res://art/gearstars.png")
 const SKY = preload("res://art/citadel.png")
 const ROAD = preload("res://art/pass.png")
 const FROZEN = preload("res://art/glacier.png")
+const SUNSPIRE = preload("res://art/sunspire.png")
+const SANDPACK = preload("res://art/sandpack.png")
 const LAVA = preload("res://art/caldera.png")
 const ASCENDED = preload("res://art/ascended.png")
 const PORTRAITS = preload("res://art/portraits.png")
@@ -25,6 +27,7 @@ const TEAL = Color("82f8e0")
 const RED = Color("ff9790")
 const EDGE = Color("50658c")
 const CUTS = {
+	"sand":[[0,615,1254],[0,622,1254]],
 	"isle":[[0,512,1024,1536],[0,512,1024]],
 	"portrait":[[0,724,1448,2172],[0,724]],
 	"elite":[[0,502,1024,1536],[0,512,1024]],
@@ -131,6 +134,9 @@ func gem(p: Vector2,r: float,c: Color):
 	draw_colored_polygon(PackedVector2Array([p+Vector2.UP*r,p+Vector2.RIGHT*r,p+Vector2.DOWN*r,p+Vector2.LEFT*r]),c)
 
 func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
+	if group=="rift" and idx>=9:
+		group="sand"
+		idx-=9
 	var key := group+str(idx)
 	if not sprites.has(key):
 		var lines = CUTS.isle if group in ["solar","lunar","cog"] else CUTS[group]
@@ -150,7 +156,7 @@ func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 			rect.position.x = [0,311,627,924][col]
 			rect.size.x = [311,316,297,330][col]
 		var atlas := AtlasTexture.new()
-		atlas.atlas = {"solar":SOLAR,"lunar":LUNAR,"cog":COG,"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
+		atlas.atlas = {"sand":SANDPACK,"solar":SOLAR,"lunar":LUNAR,"cog":COG,"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
 		atlas.region = rect
 		atlas.filter_clip = true
 		sprites[key] = atlas
