@@ -82,10 +82,34 @@ def weapon_sounds():
             continue
         write('attack'+str(n),sound*env,.27 if n!=4 else .33)
 
+def ultimate_sounds():
+    motifs = [[50,57,62,69,74], [86,81,77,74,69,81], [45,52,57,64,69,76,81]]
+    for i,notes in enumerate(motifs):
+        mix = np.zeros((round(rate*1.28),2))
+        for j,note in enumerate(notes):
+            gap = [.090,.084,.064][i]
+            pan = .20+.58*(j%2)
+            pos = round(rate*gap*j)
+            timbre = ['harp','shimmer','harp'][i]
+            x = tone(note,.77,timbre,chirp=(1.8 if i==2 else 0))
+            if i==0:
+                x += .40*tone(note+12,.77,'strings')
+            elif i==1:
+                x += .28*tone(note+12,.77,'shimmer')
+            else:
+                x += .42*np.exp(-12*np.arange(len(x))/rate)*tone(note-12,.77,'harp',12)
+            mix[pos:pos+len(x),0] += x*(1-pan)
+            mix[pos:pos+len(x),1] += x*pan
+        write('ultimate'+str(i),mix,.58)
+
+if '--heroes' in sys.argv:
+    ultimate_sounds()
+    raise SystemExit
 weapon_sounds()
 if '--weapons' in sys.argv or '--vanguard' in sys.argv:
     raise SystemExit
 
+ultimate_sounds()
 for fast in [False,True]:
     loop(fast)
 for name,notes in {'win':[62,69,74,77,81,86], 'defeat':[65,60,57,50], 'merge':[72,79,84,88],

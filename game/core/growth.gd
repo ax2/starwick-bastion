@@ -2,6 +2,8 @@ extends RefCounted
 
 const C = preload("res://core/catalog.gd")
 const Stars = preload("res://core/constellations.gd")
+const PARTIES = ["lineup","lineup_b","lineup_c"]
+const DEFAULTS = [C.DEFAULT_LINEUP,[4,2,0,3,6,8],[5,1,7,2,4,8]]
 const GROUPS = ["leaders","units","research","gear"]
 const SIZES = [3,C.HERO_SOURCE,3,6]
 const LIMITS = [30,20,8,5]
@@ -25,11 +27,15 @@ const TALENTS = [
 ]
 
 static func blank() -> Dictionary:
-	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1,1,1,1],"lineup":C.DEFAULT_LINEUP.duplicate(),"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0,
+	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1,1,1,1],"party":0,
+		"lineup":DEFAULTS[0].duplicate(),"lineup_b":DEFAULTS[1].duplicate(),"lineup_c":DEFAULTS[2].duplicate(),"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0,
 		"constellations":[0,0,0,0,0,0,0,0,0]}
 
+static func party(data: Dictionary) -> Array:
+	return data[PARTIES[data.party]]
+
 static func slot_limit(key: String) -> int:
-	if key=="lineup":
+	if key in PARTIES:
 		return C.GUARDS.size()-1
 	if key=="constellations":
 		return 2

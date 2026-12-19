@@ -46,6 +46,8 @@ godot --path game
 
 **战场反馈**　金色数字带 `!` 表示明显克制，`↓` 代表伤害受抵抗。城墙上的红色警示会标出即将被突破的路线。暂停后打开「战况」，或在结算页选择「查看战报」，可查阅有效伤害、强化、航线和每路突破次数。
 
+失败后战报默认打开「失守分析」。点某一路查看造成损失最多的敌人和克制建议，重复点选恢复自动分析。突破与首领施法分开计入，城墙修复后仍能追踪此前的损失。常规结算后可以从这里调整阵容，再战时生效。旧版续战记录没有敌种明细，分析从升级后的续战波次计起。
+
 **搭配示例**　用霜铃减速后让铜锤触发碎冰，或用荆棘封锁骨医的治疗，再让烬火引发毒爆。暂停界面的图鉴可查阅所有克制和联动。
 
 本地存档为 `user://progress.json`。Windows 通常位于 `%APPDATA%\StarwickBastion`。每波开始保存，意外退出可从该波起点继续。升级前可自行备份整个存档目录，避免同时运行多份客户端。商店和每日挑战以本机时间为准。
@@ -66,6 +68,7 @@ godot --headless --path game --script res://tests/controls.gd
 godot --headless --path game --script res://tests/storage.gd
 godot --headless --path game --script res://tests/trials.gd
 godot --headless --path game --script res://tests/checkpoint.gd
+godot --headless --path game --script res://tests/defense.gd
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/stars.gd -- --balance --extended
 godot --headless --path game --script res://tests/sunspire.gd -- --simulate
@@ -85,7 +88,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
   <img src="docs/contribution.png" width="31%" alt="六名出战守卫和英雄的伤害贡献">
 </p>
 
-主城点「编队」，选两名守卫交换后保存。首发三人按左右顺序入场，最左侧再复制一人到中间格。下三名轮换守卫和首发三人共同组成召唤池，每组六次召唤六人各出现一次。候补不上场。备战界面显示当前阵容中对每种预告敌人的最高伤害倍率，实际输出还受射速、星级和状态影响。
+主城点「编队」。一队保留原有阵容，二队预置重炮和寒霜，三队预置剧毒和火焰。点两名守卫可交换位置，切换队伍保留草稿。「启用」保存三队的改动并用当前队出战，点取消放弃草稿。首发三人按左右顺序入场，最左侧再复制一人到中间格。下三名轮换守卫和首发三人共同组成召唤池，每组六次召唤六人各出现一次。候补不上场。备战界面显示当前阵容中对每种预告敌人的最高伤害倍率，实际输出还受射速、星级和状态影响。
 
 | 守卫 | 特点 | 三星效果 |
 | --- | --- | --- |
@@ -101,6 +104,12 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 
 ## 英雄星盘
 
+<p>
+  <img src="docs/skill.png" width="31%" alt="希芙的破晓光刃">
+  <img src="docs/frost.png" width="31%" alt="露弥的霜月冰晶">
+  <img src="docs/drive.png" width="31%" alt="菲洛的超载齿轮">
+</p>
+
 选择「英雄 → 星盘与升级」。每位英雄在 3、10、20 级各开放一组专精，每组有两种选择，能在局外免费切换。三位英雄分别保存配法。开启星盘后进入战斗，暂停页的「战况 → 本局强化」可核对已生效的星位。
 
 | 英雄 | 3 级 | 10 级 | 20 级 |
@@ -114,7 +123,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 <p>
   <img src="docs/voyage.png" width="31%" alt="星海远征航图">
   <img src="docs/route.png" width="31%" alt="选择航线与战斗威胁">
-  <img src="docs/skill.png" width="31%" alt="英雄希芙施放破晓">
+  <img src="docs/defense.png" width="31%" alt="各路损失和针对性调整建议">
 </p>
 
 每个战区的第一波结束后选择航线，第二波结束后选择本局赐福，第三波必须拦下首领。阵容和城防连续保留九波。航图中的三座城可以点按，提前查看首领和配队建议。
@@ -134,5 +143,5 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 - `game/core` 负责固定步长战斗、数值与存档，`game/ui` 负责绘制、特效和交互，`game/tests` 包含机制、操作、存储、模拟与截图用例。
 - 项目代码、自制音频与原创图像采用 [MIT](LICENSE)。美术由内置 ImageGen 生成。
 - [Starwick SC](game/fonts) 是 Noto Sans SC 的中文子集，遵循 [SIL OFL 1.1](game/credits/OFL.txt)。用 `tools/font.py` 和 Noto Sans SC 可变字体重建，依赖 fontTools。
-- [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。可加 `--weapons` 仅生成八种武器的音色，或用 `--vanguard` 仅生成逐光、潮歌、夜鸦的音色。
+- [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。可加 `--weapons` 仅生成八种武器的音色，或用 `--vanguard` 仅生成逐光、潮歌、夜鸦的音色。`--heroes` 仅生成三位英雄的技能音色。
 - [Godot 引擎许可](game/credits/Godot.txt) 与 [第三方声明](game/credits/Godot-third-party.txt) 随附。

@@ -201,8 +201,8 @@ func draw_home():
 	label(Tactics.HEROES[hero].name+"  Lv.%d"%profile.p.leaders[hero],hero_pos.x,hero_pos.y+73,24,CREAM,192,6)
 	if profile.p.stock[0]==0:
 		mark(Vector2(549,h-120),15,GOLD)
-	button("formation",Rect2(441,y-260,207,86),"       编队","blue",30)
-	sprite("guard",profile.p.lineup[0],Vector2(490,y-224),91)
+	button("formation",Rect2(441,y-260,207,86),"       编队 %d"%(profile.p.party+1),"blue",28)
+	sprite("guard",Growth.party(profile.p)[0],Vector2(490,y-224),91)
 	button("voyage",Rect2(441,y-160,207,86),"       远征","dark",30)
 	sprite("isle",4,Vector2(490,y-130+4*sin(t*1.8)),99)
 	if profile.p.equipped:
@@ -321,10 +321,7 @@ func draw_panel():
 					sprite("item",2,Vector2(240+120*i,y+213-16*(i%2)),108,Color.WHITE if i<result_stars else Color("475778"))
 			label("击退 %d     合成 %d     到达第 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
 			label("城防剩余 %d / %d    ·    用时 %d 秒"%[game.gate,game.max_gate,ceili(game.elapsed)],360,y+372,25,TEAL)
-			var advice := "城防完好，取得三星！" if result_stars==3 else "合成或集中火力，打断首领施法"
-			var max_leaks: int = game.escapes.max()
-			if max_leaks>0 and result_stars<3:
-				advice = "%s路漏过 %d 只敌人，下次优先补强"%[["左","中","右"][game.escapes.find(max_leaks)],max_leaks]
+			var advice: String="城防完好，取得三星！" if result_stars==3 else game.audit.suggestion(game.lineup).title
 			label(reward.get("summary","") if trial!=0 else advice,360,y+438,26,GOLD,541)
 			var peak: int = game.hits_by_kind.max()
 			var lead: int = game.hits_by_kind.find(peak)
@@ -582,16 +579,22 @@ func dispatch(key: String):
 		"hero_open": open_info("heroes")
 		"constellation": open_info("constellation")
 		"report":
-			report_page=0
+			report_lane=-1
+			report_page=3 if modal=="outcome" and game.state=="lost" else 0
 			open_info("report")
 		"formation":
-			load_roster(profile.p.lineup)
+			edit_teams()
 			open_info("formation")
-		"default_roster": load_roster(C.DEFAULT_LINEUP)
+		"post_team":
+			if modal=="report" and previous=="outcome" and trial!=Trials.Kind.DAILY:
+				edit_teams()
+				modal="formation"
+				viewed=game.audit.suggestion(game.lineup,report_lane).guard
+		"default_roster": load_roster(Growth.DEFAULTS[editing])
 		"save_roster":
-			if profile.update({"lineup":roster.slice(0,6)}):
+			if save_teams():
 				go_back()
-				notify_player("已保存阵容    ·    下一场生效",h*.48)
+				notify_player("已保存编队    ·    "+["一队","二队","三队"][editing]+"出战",h*.2)
 				audio.play("merge")
 			else:
 				notify_player("保存失败，原阵容已保留",h*.5)
@@ -620,10 +623,15 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if modal=="formation" and key.begins_with("pick"):
+			if modal=="formation" and key.begins_with("party"):
+				switch_party(int(key.right(1)))
+			elif modal=="formation" and key.begins_with("pick"):
 				exchange(int(key.right(1)))
 			elif modal=="constellation":
 				star_action(key,hero)
+			elif key.begins_with("inspect_lane") and modal=="report":
+				var focus_index:=int(key.right(1))
+				report_lane=-1 if report_lane==focus_index else focus_index
 			elif key.begins_with("report_tab") and modal=="report":
 				report_page=int(key.right(1))
 			elif key.begins_with("scout") and modal=="voyage":

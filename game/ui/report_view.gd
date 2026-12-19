@@ -1,6 +1,7 @@
 extends "res://ui/voyage_view.gd"
 
 var report_page := 0
+var report_lane := -1
 
 func report_menu(cy: float):
 	var y := cy-555
@@ -10,13 +11,52 @@ func report_menu(cy: float):
 	if game.kind==Trials.Kind.VOYAGE:
 		name+=" %d 阶"%game.depth
 	label("%s    ·    第 %d 波    ·    %d 秒"%[name,game.wave,ceili(game.elapsed)],360,y+119,24,BLUE,560)
-	for idx in range(3):
-		button("report_tab"+str(idx),Rect2(58+204*idx,y+165,196,82),["伤害贡献","本局强化","联动防线"][idx],"gold" if idx==report_page else "dark",25)
+	for idx in range(4):
+		button("report_tab"+str(idx),Rect2(51+156*idx,y+165,149,82),["伤害贡献","本局强化","联动防线","失守分析"][idx],"gold" if idx==report_page else "dark",24)
 	match report_page:
 		0: score_panel(y)
 		1: perks_panel(y)
 		2: lanes_panel(y)
-	button("back",Rect2(82,y+995,556,84),"返回","blue",29)
+		3: defense_report(y)
+	if report_page==3 and game.state in ["lost","won","retired"] and game.kind!=Trials.Kind.DAILY:
+		button("back",Rect2(64,y+995,210,84),"返回","blue",28)
+		button("post_team",Rect2(293,y+995,363,84),"调整出战阵容","gold",28,5)
+	else:
+		button("back",Rect2(82,y+995,556,84),"返回","blue",29)
+
+func defense_report(y: float):
+	var advice=game.audit.suggestion(game.lineup,report_lane)
+	for lane in range(3):
+		var v := y+337+128*lane
+		var row=game.audit.lane_info(lane)
+		var active: bool=row.foe>=0
+		var shade:=RED if active else TEAL
+		var r:=Rect2(56,v-58,608,116)
+		interactive("inspect_lane"+str(lane),r)
+		panel(r,Color("1b3456" if not active else "302942"),GOLD if lane==advice.lane else EDGE,21,3 if lane==advice.lane else 2)
+		if active:
+			sprite("rift",row.foe,Vector2(120,v),98)
+		else:
+			icon(4,120,v,79)
+		var cause: String = "损失最多    "+C.FOES[row.foe].name+"  −%d"%row.peak if active else ("暂无明细" if game.audit.partial else "未受损")
+		label(Game.DamageLog.LANES[lane],232,v-23,28,CREAM,107)
+		label("突破 %d 次"%game.escapes[lane],350,v-23,22,BLUE,134)
+		label("城防 −%d"%row.loss if active else ("无明细" if game.audit.partial else "城防完好"),520,v-23,25,shade if active else BLUE,176)
+		label("›",630,v,37,GOLD if lane==advice.lane else BLUE,42)
+		label(cause,405,v+25,23,shade if active else BLUE,445)
+	var loss: int=game.audit.spells
+	label("首领施法扣除 %d 城防     ·     成功打断 %d 次"%[loss,game.interrupted],360,y+697,24,RED if loss else TEAL,592)
+	panel(Rect2(57,y+742,606,158),Color("0b1935"),GOLD,21)
+	if advice.guard>=0:
+		sprite("elite",advice.guard,Vector2(135,y+821),117)
+	else:
+		icon(4 if loss==0 else 5,135,y+821,94)
+	label(advice.title,424,y+793,26,GOLD,433)
+	if game.kind==Trials.Kind.DAILY and advice.guard>=0 and advice.guard not in game.lineup:
+		advice.detail="阵容固定，点击威胁最大的敌人集火"
+	label(advice.detail,424,y+849,23,CREAM,432)
+	var note: String="旧记录仅保留突破次数，损失从续战后统计" if game.audit.partial else "点选路线查看对策    ·    城防修复后仍记录损失"
+	label(note,360,y+946,22,BLUE,590)
 
 func score_panel(y: float):
 	var order: Array = game.lineup.duplicate()

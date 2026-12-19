@@ -2,8 +2,29 @@ extends "res://ui/star_view.gd"
 
 # Preview edits locally so backing out never changes the next battle.
 var roster := []
+var editing := 0
+var drafts := []
 var picked := -1
 var viewed := -1
+
+func edit_teams():
+	editing=profile.p.party
+	drafts.clear()
+	for key in Growth.PARTIES:
+		drafts.append(profile.p[key].duplicate())
+	load_roster(drafts[editing])
+
+func switch_party(idx: int):
+	drafts[editing]=roster.slice(0,6)
+	editing=idx
+	load_roster(drafts[editing])
+
+func save_teams() -> bool:
+	drafts[editing]=roster.slice(0,6)
+	var changes := {"party":editing}
+	for slot in range(Growth.PARTIES.size()):
+		changes[Growth.PARTIES[slot]]=drafts[slot]
+	return profile.update(changes)
 
 func load_roster(picks: Array):
 	roster=picks.duplicate()
@@ -31,11 +52,16 @@ func exchange(index: int):
 func formation_menu(cy: float):
 	var y := cy-582
 	panel(Rect2(23,y,674,1164),NIGHT,GOLD,33,3)
-	label("守 卫 阵 容",360,y+60,43,GOLD)
-	label("点选两名守卫交换位置    ·    每日挑战固定阵容",360,y+116,24,BLUE,597)
+	label("编队",125,y+64,37,GOLD,131)
+	for n in range(3):
+		var active := editing==n
+		button("party"+str(n),Rect2(199+154*n,y+25,144,76),["一队","二队","三队"][n],"gold" if active else "dark",26)
+		if n==profile.p.party:
+			mark(Vector2(324+n*154,y+41),9,TEAL if not active else CREAM)
+	label("点两人交换    ·    保存全部改动并启用当前队伍",360,y+127,22,BLUE,595)
 	var captions := ["首 发    ·    左侧守卫额外出战一次","轮 换    ·    和首发一起加入召唤池","候 补    ·    本局不参与召唤"]
 	for row in range(3):
-		var v := y+168+226*row
+		var v := y+174+224*row
 		var color: Color = [GOLD,TEAL,BLUE][row]
 		for side in [-1,1]:
 			draw_line(Vector2(360+side*210,v),Vector2(360+side*290,v),Color(color,.52),2,true)
@@ -71,7 +97,7 @@ func formation_menu(cy: float):
 		label("三星  "+C.ELITE[viewed],427,y+971,21,GOLD,420)
 	else:
 		label("六名上阵守卫，每组六抽各出现一次",360,y+896,26,CREAM,540)
-		label("点选守卫可预览技能与三星形态",360,y+954,24,TEAL,550)
+		label("可预览三星形态，星标为出战队伍",360,y+954,24,TEAL,550)
 	button("back",Rect2(61,y+1040,155,87),"取消","dark",27)
 	button("default_roster",Rect2(227,y+1040,187,87),"恢复默认","blue",26)
-	button("save_roster",Rect2(425,y+1040,234,87),"保存阵容","gold",28)
+	button("save_roster",Rect2(425,y+1040,234,87),"启用"+["一队","二队","三队"][editing],"gold",28)

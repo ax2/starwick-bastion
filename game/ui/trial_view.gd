@@ -50,7 +50,7 @@ func create_run(seed_value: int,place: int,step: int,selected_hero: int,automati
 		selected_hero=day%3
 		seed_value=day*479+19
 		place=day%3
-	var picks: Array = C.DEFAULT_LINEUP if trial==Trials.Kind.DAILY else profile.p.lineup
+	var picks: Array = C.DEFAULT_LINEUP if trial==Trials.Kind.DAILY else Growth.party(profile.p)
 	var run := Game.new(seed_value,place,selected_hero,step,picks)
 	Trials.setup(run,trial,day,expedition_depth)
 	if trial!=Trials.Kind.DAILY:

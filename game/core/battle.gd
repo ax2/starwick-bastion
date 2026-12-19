@@ -14,6 +14,8 @@ var reward_claimed := false
 var focus_id := -1
 var lineup: Array
 var hits_by_kind := [0,0,0,0,0,0,0,0,0,0]
+const DamageLog = preload("res://core/gate_report.gd")
+var audit := DamageLog.new()
 var escapes := [0,0,0]
 var mastery := [1,1,1,1,1,1,1,1,1]
 var power_mod := 1.0
@@ -320,6 +322,7 @@ func boss_action(f: Dictionary) -> void:
 	if cast_left>0:
 		return
 	var lane := cast_lane
+	var before := gate
 	cast_lane = -1
 	match f.kind:
 		6: gate = maxi(0,gate-2)
@@ -334,6 +337,7 @@ func boss_action(f: Dictionary) -> void:
 			gate=maxi(0,gate-2)
 			for shift in [1,2]:
 				spawn(10,(lane+shift)%3,minf(f.p,450))
+	audit.spells+=before-gate
 	emit({"type":"breach","lane":lane})
 
 func focus(id: int) -> bool:
@@ -631,12 +635,14 @@ func tick() -> void:
 		if f.p >= 1000:
 			if focus_id==f.id:
 				focus_id = -1
+			var before := gate
 			gate = maxi(0,gate-C.FOES[f.kind].hit)
 			if C.boss(f.kind):
 				cast_lane = -1
 				boss_type = -1
 				if kind in [Trials.Kind.RUSH,Trials.Kind.VOYAGE] or mission==19:
 					gate = 0
+			audit.breach(f.lane,f.kind,before-gate)
 			escapes[f.lane] += 1
 			leaks += 1
 			foes.remove_at(i)

@@ -1,4 +1,4 @@
-extends "res://ui/projectiles.gd"
+extends "res://ui/hero_effects.gd"
 const Game = preload("res://core/battle.gd")
 const Tactics = preload("res://core/tactics.gd")
 const Sounds = preload("res://ui/sound.gd")
@@ -67,7 +67,7 @@ func process_effects(delta: float):
 					if OS.has_feature("mobile"):
 						Input.vibrate_handheld(35)
 			"hero":
-				audio.play("skill")
+				audio.play("ultimate"+str(e.hero))
 				e.life = 1.1
 				if rumble:
 					shake = 5
@@ -174,6 +174,7 @@ func target_at(p: Vector2) -> int:
 	return nearest
 
 func effects():
+	var active: Dictionary={}
 	for e in fx:
 		var a: float = e.age/e.life
 		var c := Color(C.GUARDS[e.kind].color) if e.get("kind",C.HERO_SOURCE)<C.HERO_SOURCE else GOLD
@@ -227,6 +228,7 @@ func effects():
 						amount="↓"+amount
 					label(amount,x,y,31 if e.affinity==1 else (26 if e.amount>=40 else 23),Color(ink,1-a*a),117,6)
 			"hero":
+				active=e
 				hero_burst(e.hero,a)
 			"reaction":
 				var p := track(e.lane,e.p)
@@ -255,12 +257,15 @@ func effects():
 				draw_rect(Rect2(0,0,720,h),Color(.95,.15,.1,(1.0-a)*.32))
 				flare(track(e.lane,1000),a,100,RED)
 
+	if not active.is_empty() and game.cast_lane<0:
+		hero_title(active.hero,active.age/active.life)
+
 func hero_burst(which: int,a: float):
 	var def = Tactics.HEROES[which]
 	var color := Color(def.color)
 	var center := Vector2(360,(board_y+110)*.5)
 	var radius := (board_y-100)*.72*a
-	if theme_fx:
+	if theme_fx and quality>0:
 		draw_rect(Rect2(0,101,720,board_y-100),Color(color,.2*(1-a)))
 		for i in range(3):
 			var pos := track(i,1000*(1-minf(1,a*1.5)))
@@ -270,23 +275,27 @@ func hero_burst(which: int,a: float):
 					var tip_at_y := Vector2(pos.x+52*sin(6*a),pos.y)
 					draw_line(tip_at_y,track(i,1000),Color(color,(1-a)*.72),22,true)
 					draw_line(tip_at_y,track(i,1000),Color(1,1,1,1-a),6,true)
-					mark(tip_at_y,52,Color.WHITE)
+					dawn_blade(tip_at_y,a,color)
 				1:
-					for j in range(8):
-						var ang := j*PI*.25+a
-						var p := center+Vector2.UP.rotated(ang)*(radius+i*55)
-						draw_line(center,p,Color(color,(1-a)*.65),5,true)
-						gem(p,28*(1-a),Color.WHITE)
+					if i==0:
+						frost_rune(center,radius,a,color)
 				2:
 					bolt(rowpos(i),pos,color,a)
+					if i==0:
+						drive_ring(center,radius*.98,a,color)
 		draw_arc(center,maxf(1,radius),0,TAU,72,Color(color,(1-a)*.67),8,true)
 		for j in range(17):
 			mark(center+Vector2.RIGHT.rotated(j*TAU/17+a)*radius,16*(1-a),Color.WHITE)
-	if a<.78 and game.cast_lane<0:
+
+func hero_title(which: int,a: float):
+	var def=Tactics.HEROES[which]
+	var color:=Color(def.color)
+	var center := Vector2(360,(board_y+110)*.5)
+	if a<.78:
 		var p := center+Vector2(0,32)
 		var slide: float = 1.0-pow(1.0-minf(1.0,a*7),3.0)
 		var x: float = p.x-117-255*(1-slide)
-		panel(Rect2(p.x-258,p.y-55,516,121),Color("0c193df1"),color,39)
+		panel(Rect2(p.x-258,p.y-55,516,121),Color("0c193d"),color,39)
 		draw_line(Vector2(8,p.y+65),Vector2(712,p.y+65),color,3,true)
 		sprite("portrait",which,Vector2(x,p.y-52),232)
 		label(def.title+"   ·   "+def.name,p.x+116,p.y-23,22,CREAM,248,3)

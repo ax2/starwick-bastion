@@ -197,7 +197,37 @@ func check():
 	await star_fixture()
 	await desert_run()
 	await formation_check()
+	await defense_case()
 	quit()
+
+func defense_case():
+	app.home()
+	app.ui_seed=18
+	app.select_stage(15)
+	app.dispatch("battle")
+	app.dispatch("start")
+	app.game.tactics.automatic=false
+	for i in range(5300):
+		if app.modal=="draft":
+			app.dispatch("card0")
+		app._process(1.0/30)
+		if app.modal=="outcome":
+			break
+	if app.game.state!="lost":
+		push_error("Expected unstaffed lanes to break in desert run")
+		return
+	await save_frame("broken")
+	app.dispatch("report")
+	await save_frame("defense")
+	app.dispatch("inspect_lane0")
+	await save_frame("left_lane")
+	app.dispatch("post_team")
+	await save_frame("adjust")
+	app.dispatch("party1")
+	await save_frame("squad2")
+	app.dispatch("save_roster")
+	app.dispatch("battle")
+	await save_frame("rebuilt")
 
 func formation_check():
 	app.home()

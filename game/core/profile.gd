@@ -3,7 +3,7 @@ const Map = preload("res://core/campaign.gd")
 const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
-const VERSION = 4
+const VERSION = 5
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
 var p: Dictionary
@@ -91,8 +91,11 @@ func validate(src) -> Dictionary:
 				return {}
 			data[key] = int(val)
 	data.version=VERSION
-	if not Growth.C.valid_lineup(data.lineup):
+	if data.party>=Growth.PARTIES.size():
 		return {}
+	for key in Growth.PARTIES:
+		if not Growth.C.valid_lineup(data[key]):
+			return {}
 	for h in range(3):
 		if not Growth.Stars.valid(data.leaders[h],data.constellations.slice(h*3,h*3+3)):
 			return {}

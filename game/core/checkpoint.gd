@@ -16,7 +16,7 @@ static func capture(g) -> String:
 static func snapshot(g) -> Dictionary:
 	var data := {"schema":1,"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
 		"level":g.tactics.level,"energy":g.tactics.energy,"buff":g.tactics.buff,"uses":g.tactics.uses,
-		"auto":g.tactics.automatic,"cards":g.tactics.earned}
+		"auto":g.tactics.automatic,"cards":g.tactics.earned,"audit":g.audit.snapshot()}
 	for name in INTS+FLOATS+ARRAYS:
 		data[name] = g.get(name)
 	return data
@@ -59,6 +59,8 @@ static func valid(data: Dictionary) -> bool:
 			if data.routes.count(stop)>1:
 				return false
 	elif data.get("routes")!=[] or (data.kind!=1 and data.wave>(3 if data.kind==2 else 5)):
+		return false
+	if not Game.DamageLog.valid(data.get("audit")):
 		return false
 	if not Game.C.valid_lineup(data.get("lineup")):
 		return false
@@ -106,6 +108,9 @@ static func restore(raw: String):
 			data.depth=1
 		if not data.has("routes"):
 			data.routes=[]
+		if not data.has("audit"):
+			data.audit=Game.DamageLog.new().snapshot()
+			data.audit.partial=true
 		if not data.has("lineup"):
 			# Up through 0.14 there were six guards, followed by the hero.
 			data.lineup=Game.C.DEFAULT_LINEUP.duplicate()
@@ -123,6 +128,7 @@ static func restore(raw: String):
 	Game.Trials.setup(g,data.kind,data.start_day,data.depth)
 	for key in INTS+FLOATS+ARRAYS:
 		g.set(key,data[key])
+	g.audit.restore(data.audit)
 	g.tactics.level = data.level
 	g.tactics.energy = data.energy
 	g.tactics.buff = data.buff
