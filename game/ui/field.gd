@@ -1,0 +1,298 @@
+extends "res://ui/canvas.gd"
+const Game = preload("res://core/battle.gd")
+const Sounds = preload("res://ui/sound.gd")
+var audio := Sounds.new()
+var game
+var selected := -1
+var drag := -1
+var dragging := false
+var pointer := Vector2.ZERO
+var speed := 1
+var shake := 0.0
+var fx := []
+var show_damage := true
+var rumble := true
+var intro := 0.0
+var board_y: float:
+	get: return h-541
+
+func rowpos(i: int) -> Vector2:
+	return Vector2(168+192*(i%3),board_y+78+int(i/3.0)*111)
+
+func track(lane: int,progress: float) -> Vector2:
+	return Vector2(168+lane*192,155+(board_y-177)*progress/1000.0)
+
+func tile(i: int) -> Rect2:
+	return Rect2(rowpos(i)-Vector2(91,52),Vector2(182,104))
+
+func slot_at(p: Vector2) -> int:
+	for i in range(9):
+		if tile(i).grow(3).has_point(p):
+			return i
+	return -1
+
+func process_effects(delta: float):
+	intro = maxf(0,intro-delta)
+	shake = maxf(0,shake-delta*32)
+	for i in range(fx.size()-1,-1,-1):
+		fx[i].age += delta
+		if fx[i].age >= fx[i].life:
+			fx.remove_at(i)
+	if game == null:
+		return
+	for e in game.events:
+		e.age = 0.0
+		e.life = .35
+		match e.type:
+			"wave":
+				intro = 1.35
+				if game.wave%5==0:
+					audio.play("alarm")
+			"summon":
+				audio.play("deploy")
+			"merge":
+				audio.play("merge")
+				e.life = .72
+				if rumble:
+					shake = 3.5
+					if OS.has_feature("mobile"):
+						Input.vibrate_handheld(35)
+			"shot":
+				audio.play("shot")
+				e.life = .20
+			"arc":
+				e.life = .21
+			"hit":
+				audio.play("impact")
+				e.life = .48
+			"breach":
+				audio.play("break")
+				if rumble:
+					shake = 7
+			"kill":
+				if not theme_fx:
+					continue
+			"heal":
+				e.life = .56
+		if e.type!="wave" and fx.size()<200:
+			fx.append(e)
+	game.events.clear()
+
+func lightning(a: Vector2,b: Vector2,c: Color,phase: float):
+	var pts := PackedVector2Array([a])
+	for j in range(1,8):
+		pts.append(a.lerp(b,j/8.0)+Vector2(sin(phase*20+j*9),cos(j*7))*11)
+	pts.append(b)
+	draw_polyline(pts,Color(c,.56),12,true)
+	draw_polyline(pts,c.lightened(.67),3,true)
+
+func flare(pos: Vector2,ratio: float,radius: float,c: Color):
+	var alpha := 1.0-ratio
+	glow(pos,radius,Color(c,alpha*.79))
+	draw_arc(pos,1+radius*ratio*.8,0,TAU,40,Color(c,alpha),4,true)
+	if theme_fx:
+		for j in range(11):
+			var point := pos+Vector2.UP.rotated(j*TAU/11+ratio*.4)*radius*(.1+ratio)*(.68+.25*sin(j*80))
+			mark(point,2+8*alpha,Color(c.lightened(.45),alpha))
+
+func effects():
+	for e in fx:
+		var a: float = e.age/e.life
+		var c := Color(C.GUARDS[e.kind].color) if e.get("kind",9)<6 else GOLD
+		match e.type:
+			"summon":
+				flare(rowpos(e.slot),a,74,c)
+			"merge":
+				var p := rowpos(e.slot)
+				var col := Rect2(p.x-86,114,172,p.y-114)
+				draw_rect(col,Color(c,(1-a)*.28))
+				for s in [-1,1]:
+					var offset: Vector2 = Vector2.RIGHT*s*82*a
+					draw_line(Vector2(p.x,114)+offset,p+offset,Color(c,1-a),4,true)
+				var center := p.lerp(Vector2(p.x,114),minf(1,a*1.7))
+				glow(center,154,Color(c,.9-a*.82))
+				mark(center,42*(1-a),Color.WHITE)
+				flare(p,a,134,c)
+				label("%d 星  合成"%e.amount,p.x,p.y-63-40*a,28,Color(GOLD,1-a*.72),170,7)
+			"shot":
+				var from := rowpos(e.slot)-Vector2(0,22)
+				var dest := track(e.lane,e.p)
+				if e.kind==3:
+					lightning(from,dest,c,a)
+				else:
+					var p := from.lerp(dest,minf(1,a*1.55))
+					var tail := p.direction_to(from)*minf(110,p.distance_to(from))
+					draw_line(p+tail,p,Color(c,.48*(1-a)),10,true)
+					draw_line(p+tail*.55,p,c,4,true)
+					glow(p,33,c)
+					draw_circle(p,6 if e.kind!=4 else 11,Color.WHITE)
+			"arc":
+				lightning(track(e.x,e.y),track(e.lane,e.p),c,a)
+			"hit":
+				var p := track(e.lane,e.p)
+				if a<.45:
+					mark(p,(1-a)*23,Color.WHITE)
+				if show_damage:
+					label(str(e.amount),p.x+sin(e.id*42)*30,p.y-16-48*a,29 if e.amount>=40 else 23,Color(c.lightened(.16),1-a*a),103,5)
+			"kill":
+				flare(track(e.lane,e.p),a,63,GOLD)
+			"heal":
+				label("+",track(e.lane,e.p).x,track(e.lane,e.p).y-a*55,41,TEAL,64,5)
+			"breach":
+				draw_rect(Rect2(0,0,720,h),Color(.95,.15,.1,(1.0-a)*.32))
+				flare(track(e.lane,1000),a,100,RED)
+
+func monster(f):
+	var p := track(f.lane,f.p)
+	var size := 109 if f.kind in [3,5] else 97
+	var boss: bool = f.kind >= 6
+	if boss:
+		size = 159
+	var phase: float = t*6+f.id*1.93
+	p.x += sin(phase)*3
+	ground_shadow(p+Vector2(0,size*.37),Vector2(size*.44,12),Color("040c2777"))
+	p.y -= (13 if f.kind==2 else 6)*absf(sin(phase))
+	if f.chill>0:
+		glow(p,size*.86,Color("64eafa"))
+		draw_arc(p,0.47*size,0,TAU,40,Color("aef9ff"),3,true)
+	if f.venom>0 or f.burn>0:
+		for j in range(4):
+			var col := Color("abfe6e") if f.venom>0 else Color("ff7c2b")
+			mark(p+Vector2(sin(j*5+t*4)*37,34-fposmod(t*92+j*20,75)),8,col)
+	sprite("rift",f.kind,p,size+f.flash*50,Color(1.6,1.45,1.6) if f.flash>.055 else Color.WHITE)
+	var y := p.y-size*.54
+	if not boss:
+		meter(Rect2(p.x-36,y,72,11),f.hp/f.full,Color("ff5a63") if f.armor<=0 else Color("ffae52"))
+	if f.kind==4:
+		mark(p+Vector2(-35,-24),9,TEAL)
+
+func ground_shadow(p: Vector2,radii: Vector2,c: Color):
+	draw_set_transform(p,0,radii)
+	draw_circle(Vector2.ZERO,1,c)
+	draw_set_transform(Vector2.ZERO)
+
+func battlement():
+	var y := board_y
+	draw_rect(Rect2(0,y,720,h-y),NIGHT)
+	draw_line(Vector2(0,y),Vector2(720,y),Color("ffd783"),6)
+	for i in range(12):
+		panel(Rect2(i*60+2,y-11,56,28),Color("344977"),Color("7085a7"),5,2)
+	for x in [35,685]:
+		panel(Rect2(x-25,y+4,50,351),Color("17294b"),Color("3c5480"),13)
+		for j in range(3):
+			var d := Vector2(x,y+79+111*j)
+			gem(d,18,Color("536894"))
+			gem(d,14,INK)
+			mark(d,11,GOLD)
+		icon(15,x,y-5,70)
+	var target := slot_at(pointer) if dragging else -1
+	for i in range(9):
+		var r := tile(i)
+		var p := rowpos(i)
+		var u = game.board[i]
+		var active: bool = selected==i or i==target
+		var combo: bool = game.pair(selected,i)
+		var edge := GOLD if active else (TEAL if combo else EDGE)
+		if u != null and not active and not combo:
+			edge = Color(C.RANK_COLOR[u.star]).darkened(.12)
+		var base := Color("162747") if u==null else Color(C.GUARDS[u.kind].color).lerp(INK,.75)
+		panel(r,base,edge,16,4 if active or combo else 2)
+		panel(r.grow(-7),Color.TRANSPARENT,Color(edge,.35),12,1)
+		if u==null:
+			draw_circle(p,20,Color("273e65"))
+			draw_line(p+Vector2(-11,0),p+Vector2(11,0),EDGE,4)
+			draw_line(p+Vector2(0,-11),p+Vector2(0,11),EDGE,4)
+			continue
+		var color := Color(C.GUARDS[u.kind].color)
+		if active or combo:
+			glow(p,84,Color(edge,.28+.14*sin(t*5)))
+		if drag==i and dragging:
+			continue
+		var lift: float = (u.kick*45 if u.kick>0 else 0)+sin(t*3+i)*2
+		glow(p,52+u.star*5,Color(color,.55))
+		sprite("guard",u.kind,p+Vector2(0,-4-lift),89+u.star*4)
+		var grade := Color(C.RANK_COLOR[u.star])
+		gem(p+Vector2(-67,-28),19,INK)
+		gem(p+Vector2(-67,-28),16,grade)
+		label(str(u.star),p.x-67,p.y-28,19,INK,26)
+		for j in range(u.star):
+			mark(p+Vector2(68,36-j*17),9,GOLD)
+		if u.star>=3:
+			for j in range(u.star):
+				mark(p+Vector2(cos(j*2+t)*57,sin(j*2+t)*37),6,grade)
+		if combo:
+			label("合成",p.x,p.y+28,22,TEAL,120,5)
+
+func header():
+	panel(Rect2(0,-15,720,117),Color("091a35f5"),Color("c18f45"),12,2)
+	icon(4,46,48,61)
+	meter(Rect2(83,52,148,18),game.gate/float(game.max_gate),Color("59e3b4") if game.gate>3 else Color("ff7772"))
+	label("城防  %d / %d"%[game.gate,game.max_gate],156,31,23,CREAM,159)
+	label("第 %d / %d 波"%[game.wave,game.total],355,35,30,GOLD,195)
+	meter(Rect2(264,64,182,12),float(game.spawned)/maxi(1,game.spawned+game.queue.size()),Color("fcb453"))
+	button("speed",Rect2(472,13,103,77),"%d×"%speed,"blue",29)
+	button("pause",Rect2(585,13,118,77),"暂停","dark",26)
+	for f in game.foes:
+		if f.kind>=6:
+			panel(Rect2(126,112,468,63),Color("230f29ee"),RED,20)
+			label(C.FOES[f.kind].name,360,132,24,CREAM)
+			meter(Rect2(148,151,424,14),f.hp/f.full,Color("ff5e62"))
+			break
+
+func commands():
+	var y := h-184
+	panel(Rect2(11,y,698,173),Color("0a1631"),Color("3c5384"),20)
+	if selected>=0 and game.board[selected]!=null:
+		var u = game.board[selected]
+		var data = C.GUARDS[u.kind]
+		label("%s  %d 星    %s"%[data.name,u.star,data.hint],360,y+32,24,Color(data.color),655)
+	elif game.merges==0:
+		label("拖动同星同伴合成   ·   也可依次点选",360,y+31,24,GOLD,660)
+	else:
+		label("点击空位召唤   ·   拖动不同守卫可换位",360,y+31,23,BLUE,661)
+	icon(1,54,y+109,54)
+	label(str(game.mana),128,y+107,35,TEAL,84)
+	button("summon",Rect2(185,y+62,282,94),"       召唤   %d"%game.price(),"gold" if game.mana>=game.price() else "off",31)
+	sprite("guard",game.bag[0],Vector2(232,y+104),67)
+	if selected>=0 and game.board[selected]!=null:
+		button("sell",Rect2(480,y+62,214,94),"回收 +%s"%game.refund(selected),"red",26)
+	elif game.state=="ready":
+		button("start",Rect2(480,y+62,214,94),"迎战","mint",32)
+	else:
+		button("guide",Rect2(480,y+62,214,94),"图鉴","blue",29,6)
+
+func draw_field():
+	var road := Rect2(0,0,720,board_y+16)
+	draw_texture_rect(ROAD,road,false)
+	for x in [264,456]:
+		draw_dashed_line(Vector2(x,120),Vector2(x,board_y-35),Color("e6f5ff45"),2,13)
+	for i in range(3):
+		var p := track(i,992)
+		draw_line(p+Vector2(-74,0),p+Vector2(74,0),Color("ffd693"),3,true)
+		gem(p,8,GOLD)
+	for f in game.foes:
+		monster(f)
+	battlement()
+	effects()
+	header()
+	commands()
+	if game.state=="ready":
+		draw_forecast()
+	elif intro>0:
+		var boss: bool = game.wave%5==0
+		var msg := "首领来袭" if boss else "第 %d 波"%game.wave
+		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)
+		label(msg,360,board_y*.48+35,31,RED if boss else GOLD)
+	if drag>=0 and dragging and game.board[drag]!=null:
+		glow(pointer,100,GOLD)
+		sprite("guard",game.board[drag].kind,pointer-Vector2(0,28),133)
+
+func draw_forecast():
+	var y := board_y*.52
+	panel(Rect2(71,y-155,578,294),Color("0d203ef5"),GOLD,32,3)
+	label("星桥守卫战",360,y-102,40,GOLD)
+	title_rule(y-57,348)
+	for i in range(3):
+		var x := 200+i*160
+		sprite("rift",[0,1,6][i],Vector2(x,y+7),92)
+		label(["暮泥","疾狼","熔山巨像"][i],x,y+85,24,CREAM)

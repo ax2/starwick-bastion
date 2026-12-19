@@ -1,0 +1,74 @@
+extends SceneTree
+var app
+var failures := 0
+var count := 0
+
+func expect(ok: bool,msg: String):
+	count += 1
+	if not ok:
+		failures += 1
+		push_error(msg)
+
+func tap(key: String):
+	app.queue_redraw()
+	await process_frame
+	await process_frame
+	if not app.hot.has(key):
+		expect(false,"Missing "+key)
+		return
+	var p = app.hot[key].get_center()
+	app.pointer_action(p,1,1)
+	app.pointer_action(p,1,-1)
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	app = load("res://main.tscn").instantiate()
+	root.add_child(app)
+	app.ui_seed = 8
+	app.audio.enabled=false
+	app.set_process(false)
+	await tap("guide")
+	expect(app.modal=="guide","guide open")
+	await tap("book1")
+	expect(app.book_tab==1,"enemy book")
+	await tap("back")
+	await tap("battle")
+	expect(app.game.state=="ready","prep")
+	var p=app.rowpos(0)
+	var q=app.rowpos(4)
+	app.pointer_action(p,0,1)
+	app.pointer_action(q,1,1)
+	app.pointer_action(p,1,-1)
+	app.pointer_action(q,0,0)
+	expect(app.dragging and app.selected==0,"drag uses first finger")
+	app.pointer_action(q,0,-1)
+	expect(app.game.board[4].star==2 and app.game.board[0]==null,"drag merge")
+	for pos in [app.rowpos(1),app.rowpos(2)]:
+		app.pointer_action(pos,0,1)
+		app.pointer_action(pos,0,-1)
+	expect(app.game.board[2].kind==1,"tap swap")
+	await tap("summon")
+	expect(app.game.summons==1,"summon with preview")
+	await tap("start")
+	await tap("speed")
+	expect(app.game.state=="live" and app.speed==2,"start & speed")
+	await tap("pause")
+	var time=app.game.elapsed
+	app._process(1.0)
+	expect(app.modal=="pause" and app.game.elapsed==time,"freeze")
+	await tap("settings")
+	await tap("toggle3")
+	expect(not app.show_damage,"feedback toggle")
+	await tap("back")
+	expect(app.modal=="pause","nested menu back")
+	await tap("resume")
+	app._process(0.1)
+	expect(app.game.elapsed>time,"resume")
+	app._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	expect(app.modal=="pause","auto pause")
+	await tap("retire")
+	expect(app.game==null and app.mode=="home","retire")
+	print("CONTROLS ",count," checks, ",failures," failures")
+	quit(int(failures>0))

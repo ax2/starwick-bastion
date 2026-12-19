@@ -1,0 +1,68 @@
+extends SceneTree
+const Sim = preload("res://core/battle.gd")
+var checked := 0
+var broken := 0
+
+func expect(ok: bool,reason: String):
+	checked += 1
+	if not ok:
+		push_error(reason)
+		broken += 1
+
+func _init():
+	var b = Sim.new(2)
+	var first = b.board[0]
+	expect(not b.move(-1,0) and not b.move(1,10),"reject invalid slots")
+	expect(not b.summon(0) and b.mana==36,"occupied summon must be free")
+	expect(b.move(0,2) and b.board[2]==first,"swap")
+	expect(b.move(2,8) and b.board[2]==null,"move")
+	expect(b.pair(8,4) and not b.pair(4,4),"distinct equal slots")
+	var target = b.spawn(0,1)
+	var other = b.spawn(0,0)
+	expect(b.move(8,4) and b.board[4].star==2 and b.board[8]==null,"merge destination")
+	expect(target.hp<=0 and other.hp==other.full and b.kills==1,"column pulse")
+	b.board[0] = b.new_unit(1,5)
+	b.board[1] = b.new_unit(1,5)
+	expect(not b.pair(0,1),"rank cap")
+	b.mana = 500
+	while b.summon():
+		pass
+	var cost = b.mana
+	expect(not b.summon() and cost==b.mana,"full board")
+	var amount = b.refund(0)
+	expect(b.sell(0) and b.mana==amount+cost,"refund")
+	for i in range(8):
+		b.sell(i)
+	expect(not b.sell(8),"last guard")
+	b.mana = 0
+	expect(not b.summon(),"no spending below zero")
+	b = Sim.new(2)
+	var enemy = b.spawn(3,0)
+	b.strike(enemy,0,10)
+	var vs_armor = enemy.full-enemy.hp
+	enemy.hp = enemy.full
+	b.strike(enemy,4,10)
+	expect(enemy.full-enemy.hp>vs_armor*3,"counter damage")
+	var bat = b.spawn(2,1)
+	b.strike(bat,0,10)
+	expect(bat.full-bat.hp>=21.9,"anti air")
+	var wolf = b.spawn(1,1)
+	b.strike(wolf,2,1)
+	b.advance_enemy(wolf)
+	expect(wolf.p<3 and wolf.chill>1,"slow")
+	b.start()
+	b.gate = 1
+	b.spawn(3,1,999.99)
+	b.tick()
+	expect(b.state=="lost" and b.gate==0,"loss")
+	var end_time = b.elapsed
+	b.tick()
+	expect(not b.summon() and not b.move(0,1) and b.elapsed==end_time,"end state immutable")
+	b = Sim.new(2)
+	b.start()
+	b.wave = b.total
+	b.queue.clear()
+	b.tick()
+	expect(b.state=="won","final wave ends")
+	print("RULES ",checked," checks, ",broken," failures")
+	quit(int(broken>0))

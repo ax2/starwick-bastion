@@ -1,0 +1,306 @@
+extends "res://ui/field.gd"
+
+var mode := "home"
+var modal := ""
+var previous := ""
+var pointer_id := -2
+var accum := 0.0
+var ui_seed := 0
+var book_tab := 0
+var result_stars := 0
+
+func _ready():
+	get_tree().auto_accept_quit = false
+	get_tree().quit_on_go_back = false
+	init_canvas()
+	add_child(audio)
+	audio.score("dawn")
+
+func home():
+	mode = "home"
+	modal = ""
+	game = null
+	fx.clear()
+	selected = -1
+	tip_time = 0
+	audio.score("dawn")
+	cancel_pointer()
+
+func new_battle():
+	mode = "battle"
+	modal = ""
+	selected = -1
+	speed = 1
+	tip_time = 0
+	shake = 0
+	accum = 0
+	fx.clear()
+	game = Game.new(ui_seed if ui_seed else randi())
+	audio.score("siege")
+
+func done():
+	result_stars = 0
+	if game.state=="won":
+		result_stars = 1 + int(game.gate >= game.max_gate*0.5) + int(game.gate==game.max_gate)
+	modal = "outcome"
+	audio.play("win" if result_stars else "defeat")
+	cancel_pointer()
+
+func _process(delta):
+	t += delta
+	tip_time = maxf(0,tip_time-delta)
+	if mode=="battle" and modal=="":
+		if game.state=="live":
+			accum += minf(delta,.15)*speed
+			while accum>=Game.DT and game.state=="live":
+				game.tick()
+				accum -= Game.DT
+			if game.state in ["lost","won"]:
+				done()
+		process_effects(delta)
+	queue_redraw()
+
+func _draw():
+	hot.clear()
+	if mode=="home":
+		draw_home()
+	else:
+		var jitter := Vector2(sin(t*146),cos(t*212))*shake if modal=="" else Vector2.ZERO
+		draw_set_transform(jitter)
+		draw_field()
+		draw_set_transform(Vector2.ZERO)
+	if modal!="":
+		veil()
+		draw_panel()
+	show_tip()
+
+func draw_home():
+	sky()
+	var ty := h*.132
+	label("星 炬 堡 垒",360,ty,79,CREAM,612,15)
+	label("S T A R W I C K    B A S T I O N",360,ty+70,23,GOLD,628,6)
+	button("settings",Rect2(614,28,81,82),"","dark")
+	icon(12,655,66,51)
+	var y := h-318
+	panel(Rect2(72,y-52,576,230),Color("08182bea"),Color("c7a05c"),30,3)
+	label("第一章    ·    星桥初战",360,y,31,CREAM)
+	button("battle",Rect2(112,y+47,496,105),"开始守卫","gold",40,5)
+	button("guide",Rect2(93,h-122,252,88),"守卫图鉴","blue",27,6)
+	button("help",Rect2(375,h-122,252,88),"作战指南","dark",27,4)
+
+func draw_panel():
+	var cy := h*.5
+	if modal=="guide":
+		guide(cy)
+		return
+	var height: float = {"pause":500,"outcome":628,"settings":684,"help":730,"exit":344,"credits":520}.get(modal,430)
+	var y: float = cy-height*.5
+	panel(Rect2(45,y,630,height),NIGHT,GOLD,34,3)
+	panel(Rect2(55,y+10,610,height-20),Color.TRANSPARENT,Color("415880"),26,2)
+	var titles := {"pause":"战斗暂停","outcome":"守卫成功" if result_stars else "防线失守","settings":"游戏设置","help":"作战指南","exit":"离开星炬堡垒？","credits":"制作与许可"}
+	label(titles.get(modal,""),360,y+67,43,GOLD)
+	title_rule(y+123)
+	match modal:
+		"pause":
+			button("resume",Rect2(102,y+162,516,90),"继续战斗","gold")
+			button("guide",Rect2(102,y+273,244,86),"图鉴","blue",29,6)
+			button("settings",Rect2(374,y+273,244,86),"设置","blue",29,12)
+			button("retire",Rect2(102,y+377,516,82),"结束本局并返回","dark",27)
+		"help":
+			var info := [
+				["守住三路","同列火力最强，跨列支援只造成 60% 伤害。"],
+				["召唤守卫","点击空格指定落点，击败敌军可收集晶石。"],
+				["拖动合成","同种同星升阶，立刻轰击目标所在整列。"],
+				["随时调整","不同守卫可换位。点选后可回收多余守卫。"]]
+			for i in range(4):
+				var yy: float = y+177+i*106
+				icon([4,1,2,8][i],129,yy+19,60)
+				label(info[i][0],393,yy,29,GOLD,435)
+				label(info[i][1],393,yy+43,23,CREAM,446)
+			button("back",Rect2(112,y+594,496,90),"知道了","gold")
+		"settings":
+			var states := [audio.music_on,audio.enabled,theme_fx,show_damage,rumble]
+			var names := ["背景音乐","战斗音效","粒子光效","伤害数字","震动反馈"]
+			for i in range(5):
+				var v := y+184+81*i
+				label(names[i],210,v,28,CREAM)
+				button("toggle"+str(i),Rect2(413,v-33,184,71),"开启" if states[i] else "关闭","mint" if states[i] else "off",25)
+			button("credits",Rect2(96,y+559,245,81),"制作名单","dark",25)
+			button("back",Rect2(376,y+559,245,81),"返回","gold")
+		"credits":
+			for i in range(4):
+				label(["Starwick Bastion  /  MIT","引擎   Godot 4.6.2   ·   godotengine.org/license","字体   Noto Sans SC 子集   ·   SIL OFL 1.1","美术   ImageGen      音乐   Starwick"][i],360,y+184+55*i,24,CREAM,548)
+			button("to_settings",Rect2(115,y+395,490,82),"返回设置","blue")
+		"outcome":
+			for i in range(3):
+				sprite("item",2,Vector2(240+120*i,y+213-16*(i%2)),108,Color.WHITE if i<result_stars else Color("475778"))
+			label("击退 %d     合成 %d     守卫 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
+			label("城防剩余 %d / %d    ·    用时 %d 秒"%[game.gate,game.max_gate,ceili(game.elapsed)],360,y+372,25,TEAL)
+			label("无伤守住星桥！" if result_stars==3 else "留意薄弱路线，合成可清除同列敌人",360,y+438,26,GOLD,541)
+			button("home",Rect2(93,y+500,244,87),"返回主城","blue",28)
+			button("battle",Rect2(379,y+500,244,87),"再战一次","gold",28)
+		"exit":
+			label("当前战斗将会结束",360,y+180,28,CREAM)
+			button("back",Rect2(96,y+228,246,80),"取消","blue")
+			button("exit",Rect2(375,y+228,246,80),"退出","red")
+
+func guide(cy: float):
+	var y := cy-537
+	panel(Rect2(30,y,660,1074),NIGHT,GOLD,33,3)
+	label("星桥图鉴",360,y+58,40,GOLD)
+	for i in range(3):
+		button("book"+str(i),Rect2(63+201*i,y+111,192,79),["守卫","敌军","首领"][i],"gold" if i==book_tab else "dark",27)
+	for i in range(3 if book_tab==2 else 6):
+		var v := y+266+i*115
+		panel(Rect2(65,v-53,590,106),Color("1c3257"),Color("36527b"),18)
+		var k := i+6 if book_tab==2 else i
+		var d = C.GUARDS[k] if book_tab==0 else C.FOES[k]
+		sprite("guard" if book_tab==0 else "rift",k,Vector2(133,v),97)
+		var subtitle: String = d.role if book_tab==0 else "弱点  ·  "+C.GUARDS[d.weak].name
+		label(d.name,284,v-20,28,GOLD,190)
+		label(subtitle,493,v-20,23,TEAL,236)
+		label(d.hint,392,v+22,23,CREAM,395)
+	if book_tab==2:
+		label("首领突破会消耗大量城防",360,y+660,27,RED)
+		label("将高星守卫调到首领所在列",360,y+716,25,CREAM)
+	button("back",Rect2(91,y+947,538,85),"返回","blue")
+
+func open_info(name: String):
+	previous = modal
+	modal = name
+	if name=="guide":
+		book_tab = 0
+
+func dispatch(key: String):
+	match key:
+		"battle": new_battle()
+		"home","retire": home()
+		"start":
+			selected = -1
+			game.start()
+		"guide","settings","help": open_info(key)
+		"pause": modal = "pause"
+		"back": go_back()
+		"resume": modal = ""
+		"credits": modal = "credits"
+		"to_settings": modal = "settings"
+		"exit": get_tree().quit()
+		"speed": speed = 2 if speed==1 else 1
+		"summon": try_summon(-1)
+		"sell":
+			if game.sell(selected):
+				selected = -1
+				audio.play("deploy")
+			else:
+				notify_player("至少保留一名守卫",board_y-90)
+		_:
+			if key.begins_with("book"):
+				book_tab = int(key.right(1))
+			elif key.begins_with("toggle"):
+				match int(key.right(1)):
+					0:
+						audio.music_on = not audio.music_on
+						audio.score(audio.current)
+					1: audio.enabled = not audio.enabled
+					2: theme_fx = not theme_fx
+					3: show_damage = not show_damage
+					4: rumble = not rumble
+
+func try_summon(idx: int):
+	if game.summon(idx):
+		selected = -1
+	else:
+		notify_player("阵地已满，合成或回收守卫" if not game.board.has(null) else "晶石不足，击退敌人可获得晶石",board_y-90)
+
+func go_back():
+	cancel_pointer()
+	if modal=="credits":
+		modal = "settings"
+	elif modal=="outcome":
+		home()
+	elif modal=="pause":
+		modal = ""
+	elif modal!="":
+		modal = previous
+		previous = ""
+	elif mode=="battle":
+		modal = "pause"
+	else:
+		open_info("exit")
+
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		get_tree().quit()
+	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+	elif what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		cancel_pointer()
+		if mode=="battle" and modal=="" and game.state=="live":
+			modal="pause"
+
+func cancel_pointer():
+	pressed = ""
+	drag = -1
+	dragging = false
+	pointer_id = -2
+
+func pointer_action(p: Vector2,id: int,action: int):
+	if action==1:
+		if pointer_id!=-2:
+			return
+		pointer_id = id
+		pin = p
+		pointer = p
+		pressed = query(p)
+		if mode=="battle" and modal=="" and pressed=="":
+			drag = slot_at(p)
+		return
+	if id!=pointer_id:
+		return
+	pointer = p
+	if drag>=0 and game!=null and game.board[drag]!=null and p.distance_to(pin)>14:
+		dragging = true
+		selected = drag
+	if action==0:
+		return
+	var key := pressed
+	var src := drag
+	var moved := dragging
+	cancel_pointer()
+	if key!="" and key==query(p):
+		audio.play("select")
+		dispatch(key)
+	elif mode=="battle" and modal=="":
+		var dst := slot_at(p)
+		if dst<0:
+			selected = -1
+		elif moved:
+			game.move(src,dst)
+			selected = -1
+		elif src==dst:
+			if selected==dst:
+				selected = -1
+			elif selected>=0:
+				game.move(selected,dst)
+				selected = -1
+			elif game.board[dst]!=null:
+				selected = dst
+				audio.play("select")
+			else:
+				try_summon(dst)
+
+func _input(ev):
+	if ev is InputEventKey and ev.is_pressed() and not ev.echo and ev.keycode==KEY_ESCAPE:
+		go_back()
+	elif ev is InputEventMouseButton and ev.button_index==MOUSE_BUTTON_LEFT:
+		pointer_action(to_local(ev.position),-1,1 if ev.pressed else -1)
+	elif ev is InputEventMouseMotion:
+		pointer_action(to_local(ev.position),-1,0)
+	elif ev is InputEventScreenTouch:
+		if ev.canceled:
+			if pointer_id==ev.index:
+				cancel_pointer()
+		else:
+			pointer_action(to_local(ev.position),ev.index,1 if ev.pressed else -1)
+	elif ev is InputEventScreenDrag:
+		pointer_action(to_local(ev.position),ev.index,0)
