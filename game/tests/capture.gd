@@ -29,6 +29,9 @@ func check():
 	app.audio.music_on = false
 	app.audio.score("dawn")
 	await save_frame("home")
+	app.dispatch("settings")
+	await save_frame("settings")
+	app.dispatch("back")
 	app.dispatch("market")
 	await save_frame("market")
 	app.dispatch("offer1")
@@ -57,6 +60,11 @@ func check():
 		app.pointer_action(location,1,-1)
 		await save_frame("target")
 		app.game.focus_id = -1
+	app.pending = app.Book.restore(app.profile.p.checkpoint)
+	app.modal = "restore"
+	await save_frame("restore")
+	app.modal = ""
+	app.pending = null
 	app.game.move(4,0)
 	app._process(.02)
 	for i in range(5):

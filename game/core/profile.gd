@@ -40,7 +40,7 @@ func _init(location := DEFAULT_PATH):
 		notice = "存档无法读取，旧数据将保留"
 
 func fresh() -> Dictionary:
-	return {"version":VERSION,"gold":150,"xp":0,"stars":Map.new_stars(),"stage":0,
+	return {"version":VERSION,"checkpoint":"","quality":2,"gold":150,"xp":0,"stars":Map.new_stars(),"stage":0,
 		"hero":0,"auto":false,"music":true,"sound":true,"particles":true,"numbers":true,
 		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank()).merged(Market.blank()).merged(Trials.defaults())
 
@@ -55,6 +55,10 @@ func validate(src) -> Dictionary:
 		if not src.has(key):
 			continue
 		var val = src[key]
+		if key=="checkpoint":
+			if val is String and val.length()<=65536:
+				data[key] = val
+			continue
 		if data[key] is bool:
 			if not val is bool:
 				return {}
@@ -81,7 +85,7 @@ func validate(src) -> Dictionary:
 			data[key] = int(val)
 	if data.equipped>3 or (data.equipped>0 and data.items[data.equipped-1]<=0):
 		return {}
-	if data.talent>3 or data.hero>2 or not Map.room(data.stage,data.stars):
+	if data.quality>2 or data.talent>3 or data.hero>2 or not Map.room(data.stage,data.stars):
 		return {}
 	for slot in data.slots:
 		if slot and (data.gear[slot-1]<1 or data.slots.count(slot)>1):
@@ -154,6 +158,7 @@ func settle(battle) -> Dictionary:
 	var earned: int = int(battle.kills*.55)+int(victory)*34
 	next.gold += coins
 	next.xp += earned
+	next.checkpoint = ""
 	next.runs += 1
 	next.wins += int(victory)
 	next.kills += battle.kills

@@ -37,6 +37,7 @@ var tip := ""
 var tip_time := 0.0
 var tip_at := 0.0
 var theme_fx := true
+var quality := 2
 var bloom: GradientTexture2D
 
 func init_canvas():
@@ -106,16 +107,21 @@ func label(msg: String,x: float,y: float,size: int,color:=CREAM,width:=700.0,out
 	draw_string(FACE,pos,msg,HORIZONTAL_ALIGNMENT_LEFT,-1,actual,color)
 
 func glow(p: Vector2,r: float,c: Color):
-	if theme_fx:
+	if theme_fx and quality>0:
 		draw_texture_rect(bloom,Rect2(p-Vector2.ONE*r,Vector2.ONE*2*r),false,c)
 
 func mark(p: Vector2,r: float,c: Color):
+	# A fading particle can shrink below the triangulator's precision.
+	if r<1.0:
+		return
 	var pts := PackedVector2Array()
 	for i in range(8):
 		pts.append(p + Vector2.UP.rotated(i*PI/4)*r*(0.31 if i%2 else 1.0))
 	draw_colored_polygon(pts,c)
 
 func gem(p: Vector2,r: float,c: Color):
+	if r<1.0:
+		return
 	draw_colored_polygon(PackedVector2Array([p+Vector2.UP*r,p+Vector2.RIGHT*r,p+Vector2.DOWN*r,p+Vector2.LEFT*r]),c)
 
 func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
@@ -204,7 +210,7 @@ func sky():
 	var width := maxf(720,(h+bleed)*SKY.get_width()/SKY.get_height())
 	draw_texture_rect(SKY,Rect2(360-width/2,-bleed,width,h+bleed),false)
 	if theme_fx:
-		for i in range(38):
+		for i in range([6,19,38][quality]):
 			var p := Vector2(fposmod(i*159.3+sin(t+i)*8,720),fposmod(i*277-t*12,h))
 			var a := .55+.44*sin(i*27+t*1.6)
 			glow(p,14,Color(1,.75,.17,a*.6))

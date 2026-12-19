@@ -89,7 +89,9 @@ func process_effects(delta: float):
 					continue
 			"heal":
 				e.life = .56
-		if e.type!="wave" and fx.size()<200:
+		if quality==0 and e.type in ["kill","heal"]:
+			continue
+		if e.type!="wave" and (fx.size()<[54,100,200][quality] or e.type in ["merge","interrupt","hero","breach"]):
 			fx.append(e)
 	game.events.clear()
 
@@ -106,7 +108,7 @@ func flare(pos: Vector2,ratio: float,radius: float,c: Color):
 	glow(pos,radius,Color(c,alpha*.79))
 	draw_arc(pos,1+radius*ratio*.8,0,TAU,40,Color(c,alpha),4,true)
 	if theme_fx:
-		for j in range(11):
+		for j in range([0,5,11][quality]):
 			var point := pos+Vector2.UP.rotated(j*TAU/11+ratio*.4)*radius*(.1+ratio)*(.68+.25*sin(j*80))
 			mark(point,2+8*alpha,Color(c.lightened(.45),alpha))
 
@@ -116,7 +118,7 @@ func motes():
 	var region: int = game.region
 	var rising := -1 if region==2 else 1
 	var span := board_y-128
-	for j in range(24):
+	for j in range([0,10,24][quality]):
 		var p := Vector2(fposmod(j*97.4+sin(t*.8+j)*18,720),112+fposmod(109.0*j+t*(24+6*(j%6))*rising,span))
 		var size := 2.4+1.5*sin(j+t*2)
 		match region:

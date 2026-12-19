@@ -1,0 +1,90 @@
+extends RefCounted
+
+# A checkpoint is taken only on the tick that creates a wave. Enemy objects, FX,
+# scene nodes, credentials, file paths and saved-profile objects are never serialized.
+const Game = preload("res://core/battle.gd")
+const INTS = ["kind","start_day","mission","wave","gate","max_gate","mana","summons","merges",
+	"kills","leaks","ordinal","interrupted","talent"]
+const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","pulse_mod","energy_mod"]
+const ARRAYS = ["board","bag","mastery","reactions","blocked"]
+
+static func capture(g) -> String:
+	if g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
+		return ""
+	var data := {"schema":1,"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
+		"level":g.tactics.level,"energy":g.tactics.energy,"buff":g.tactics.buff,"uses":g.tactics.uses,
+		"auto":g.tactics.automatic,"cards":g.tactics.earned}
+	for name in INTS+FLOATS+ARRAYS:
+		data[name] = g.get(name)
+	# Preserve full 64-bit RNG states. bytes_to_var never enables object decoding.
+	return Marshalls.raw_to_base64(var_to_bytes(data))
+
+static func integers(data: Variant, count: int, limit: int, low := 0) -> bool:
+	if not data is Array or data.size()!=count:
+		return false
+	for number in data:
+		if not number is int or number<low or number>limit:
+			return false
+	return true
+
+static func valid(data: Dictionary) -> bool:
+	if data.get("schema")!=1 or not data.get("auto") is bool:
+		return false
+	if not data.get("random") is int or not data.get("tactics") is int:
+		return false
+	for key in INTS+["hero","level","uses"]:
+		if not data.get(key) is int or data[key]<0 or data[key]>5_000_000_000:
+			return false
+	for key in FLOATS+["energy","buff"]:
+		if not data.get(key) is float or not is_finite(data[key]) or data[key]<0 or data[key]>1e9:
+			return false
+	if data.kind>3 or data.mission>=Game.Campaign.LEVELS.size() or data.wave<1 or data.hero>2:
+		return false
+	if data.gate<1 or data.max_gate<data.gate or data.max_gate>128 or data.level<1 or data.level>30:
+		return false
+	if data.kind!=1 and data.wave>(3 if data.kind==2 else 5):
+		return false
+	if not integers(data.get("mastery"),6,20,1) or not integers(data.get("reactions"),4,1_000_000_000):
+		return false
+	if not data.get("bag") is Array or data.bag.size()<1 or data.bag.size()>16 or not integers(data.bag,data.bag.size(),5):
+		return false
+	if not data.get("cards") is Array or not integers(data.cards,data.cards.size(),Game.Tactics.CARDS.size()-1):
+		return false
+	if not data.get("blocked") is Array or data.blocked.size()!=3:
+		return false
+	for delay in data.blocked:
+		if not delay is float or delay<0 or delay>5 or not is_finite(delay):
+			return false
+	if not data.get("board") is Array or data.board.size()!=9 or data.board.count(null)==9:
+		return false
+	for unit in data.board:
+		if unit==null:
+			continue
+		if not unit is Dictionary or not unit.has_all(["kind","star","cd","kick","casts"]):
+			return false
+		if not integers([unit.kind],1,5) or not integers([unit.star],1,5,1) or not integers([unit.casts],1,1_000_000_000):
+			return false
+		if not unit.cd is float or not unit.kick is float or not is_finite(unit.cd) or not is_finite(unit.kick):
+			return false
+	return true
+
+static func restore(raw: String):
+	if raw.length()<32 or raw.length()>65536:
+		return null
+	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
+	if not data is Dictionary or not valid(data):
+		return null
+	var g := Game.new(1,Game.Campaign.region(data.mission),data.hero,data.mission%5)
+	Game.Trials.setup(g,data.kind,data.start_day)
+	for key in INTS+FLOATS+ARRAYS:
+		g.set(key,data[key])
+	g.tactics.level = data.level
+	g.tactics.energy = data.energy
+	g.tactics.buff = data.buff
+	g.tactics.uses = data.uses
+	g.tactics.automatic = data.auto
+	g.tactics.earned.assign(data.cards)
+	g.rng.state = data.random
+	g.tactics.rng.state = data.tactics
+	g.start()
+	return g

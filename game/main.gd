@@ -1,5 +1,7 @@
 extends "res://ui/trial_view.gd"
 
+const Book = preload("res://core/checkpoint.gd")
+var pending
 const Profile = preload("res://core/profile.gd")
 const Campaign = preload("res://core/campaign.gd")
 var save_file := Profile.DEFAULT_PATH
@@ -28,6 +30,8 @@ func _ready():
 	if DisplayServer.get_name()!="headless" or save_file=="":
 		update_market_time()
 	var p = profile.p
+	quality = p.quality
+	apply_quality()
 	current_stage = p.stage
 	region = Campaign.region(current_stage)
 	hero = p.hero
@@ -40,11 +44,39 @@ func _ready():
 	audio.score("dawn")
 	if profile.notice!="":
 		notify_player(profile.notice,h/2)
+	if p.checkpoint!="":
+		pending = Book.restore(p.checkpoint)
+		if pending!=null:
+			modal="restore"
+		else:
+			notify_player("战斗记录无法读取，主城进度已保留",h*.6)
+
+func apply_quality():
+	Engine.max_fps = [30,45,60][quality]
+
+func checkpoint():
+	var raw := Book.capture(game)
+	if raw=="" or not profile.update({"checkpoint":raw}):
+		notify_player("未能保存续战记录",board_y-120)
+
+func resume_saved():
+	if pending==null:
+		return
+	mode = "battle"
+	trial = pending.kind
+	game = pending
+	pending = null
+	selected=-1
+	accum=0
+	speed=1
+	modal="pause"
+	audio.score("siege")
+	notify_player("已恢复第 %d 波起点"%game.wave,h*.5+324)
 
 func remember():
 	if not profile.update({"stage":current_stage,"hero":hero,"auto":auto_skill,
 		"music":audio.music_on,"sound":audio.enabled,"particles":theme_fx,
-		"numbers":show_damage,"shake":rumble}):
+		"numbers":show_damage,"shake":rumble,"quality":quality}):
 		notify_player("进度保存失败，原存档保留",h*.5)
 
 func select_stage(id: int):
@@ -97,7 +129,10 @@ func _process(delta):
 		if game.state=="live":
 			accum += minf(delta,.15)*speed
 			while accum>=Game.DT and game.state=="live":
+				var old_wave: int = game.wave
 				game.tick()
+				if game.wave!=old_wave:
+					checkpoint()
 				accum -= Game.DT
 			if game.state=="draft":
 				cancel_pointer()
@@ -167,6 +202,17 @@ func draw_home():
 
 func draw_panel():
 	var cy := h*.5
+	if modal=="restore":
+		panel(Rect2(46,cy-333,628,666),NIGHT,GOLD,33,3)
+		label("要塞仍在等待",360,cy-257,42,GOLD)
+		title_rule(cy-196)
+		sprite("portrait",pending.tactics.hero,Vector2(360,cy-76),197)
+		var mission_name: String = pending.contract[0] if pending.kind==0 else Trials.NAMES[pending.kind]
+		label("%s    ·    第 %d 波"%[mission_name,pending.wave],360,cy+70,31,CREAM,524)
+		label("从本波起点继续，保留阵容与赐福",360,cy+131,24,BLUE,527)
+		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
+		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
+		return
 	if modal=="trials":
 		trials_menu(cy)
 		return
@@ -188,7 +234,7 @@ func draw_panel():
 	if modal=="guide":
 		guide(cy)
 		return
-	var height: float = {"pause":500,"outcome":729,"settings":684,"help":730,"exit":344,"credits":520}.get(modal,430)
+	var height: float = {"pause":500,"outcome":729,"settings":781,"help":730,"exit":344,"credits":520}.get(modal,430)
 	var y: float = cy-height*.5
 	panel(Rect2(45,y,630,height),NIGHT,GOLD,34,3)
 	panel(Rect2(55,y+10,610,height-20),Color.TRANSPARENT,Color("415880"),26,2)
@@ -222,8 +268,9 @@ func draw_panel():
 				var v := y+184+81*i
 				label(names[i],210,v,28,CREAM)
 				button("toggle"+str(i),Rect2(413,v-33,184,71),"开启" if states[i] else "关闭","mint" if states[i] else "off",25)
-			button("credits",Rect2(96,y+559,245,81),"制作名单","dark",25)
-			button("back",Rect2(376,y+559,245,81),"返回","gold")
+			button("quality",Rect2(98,y+556,522,78),["省电   ·   30 帧","均衡   ·   45 帧","精致   ·   60 帧"][quality]+"    切换","blue",25)
+			button("credits",Rect2(96,y+655,245,81),"制作名单","dark",25)
+			button("back",Rect2(376,y+655,245,81),"返回","gold")
 		"credits":
 			for i in range(4):
 				label(["Starwick Bastion  /  MIT","引擎   Godot 4.6.2   ·   godotengine.org/license","字体   Noto Sans SC 子集   ·   SIL OFL 1.1","美术   ImageGen      音乐   Starwick"][i],360,y+184+55*i,24,CREAM,548)
@@ -382,6 +429,17 @@ func dispatch(key: String):
 	queue_redraw()
 	match key:
 		"battle": new_battle()
+		"discard":
+			if profile.update({"checkpoint":""}):
+				pending=null
+				home()
+			else:
+				notify_player("未能修改存档")
+		"continue": resume_saved()
+		"quality":
+			quality = (quality+1)%3
+			apply_quality()
+			remember()
 		"prev": select_stage(((region+2)%3)*5)
 		"next": select_stage(((region+1)%3)*5)
 		"map","map_menu":
@@ -399,8 +457,10 @@ func dispatch(key: String):
 		"retire":
 			if game.withdraw():
 				done()
-			else:
+			elif profile.p.checkpoint=="" or profile.update({"checkpoint":""}):
 				home()
+			else:
+				notify_player("未能修改存档")
 		"trials":
 			if modal=="outcome":
 				home()
@@ -410,6 +470,7 @@ func dispatch(key: String):
 			if game.state=="ready" and (trial==Trials.Kind.DAILY or Market.consume(profile,game)):
 				selected = -1
 				game.start()
+				checkpoint()
 			elif game.state=="ready":
 				notify_player("补给保存失败，请卸下或检查存档",board_y-75)
 		"market":
@@ -456,6 +517,7 @@ func dispatch(key: String):
 				audio.play("deploy")
 			elif key.begins_with("card") and modal=="draft":
 				if game.choose(int(key.right(1))):
+					checkpoint()
 					modal = ""
 					audio.play("skill")
 			elif key.begins_with("book"):
@@ -483,7 +545,7 @@ func go_back():
 	hot.clear()
 	queue_redraw()
 	cancel_pointer()
-	if modal=="draft":
+	if modal in ["draft","restore"]:
 		return
 	if modal=="market" and not quote.is_empty():
 		quote = {}
