@@ -1,5 +1,6 @@
 extends RefCounted
 const Map = preload("res://core/campaign.gd")
+const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
 const VERSION = 1
@@ -41,7 +42,7 @@ func _init(location := DEFAULT_PATH):
 func fresh() -> Dictionary:
 	return {"version":VERSION,"gold":150,"xp":0,"stars":Map.new_stars(),"stage":0,
 		"hero":0,"auto":false,"music":true,"sound":true,"particles":true,"numbers":true,
-		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank()).merged(Market.blank())
+		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank()).merged(Market.blank()).merged(Trials.defaults())
 
 func number(x) -> bool:
 	return (x is int or x is float) and is_finite(float(x)) and x>=0 and x<=5_000_000_000 and float(x)==floorf(float(x))
@@ -130,7 +131,7 @@ func level() -> int:
 	return 1+int((sqrt(1+p.xp/25.0)-1)*.5)
 
 func settle(battle) -> Dictionary:
-	if battle.reward_claimed or battle.state not in ["won","lost"]:
+	if battle.reward_claimed or battle.state not in ["won","lost","retired"]:
 		return {}
 	var next := p.duplicate(true)
 	var id: int = battle.mission
@@ -139,9 +140,18 @@ func settle(battle) -> Dictionary:
 	if victory:
 		rank = 1+int(battle.gate*2>=battle.max_gate)+int(battle.gate==battle.max_gate)
 	var is_first: bool = victory and next.stars[id]==0
-	var coins: int = int(battle.kills*.34)+int(victory)*(30+id*2+rank*5)+int(is_first)*80
+	var summary := ""
+	var bonus := 0
+	if battle.kind!=Trials.Kind.STORY:
+		var record := Trials.record(next,battle)
+		summary = record.summary
+		bonus = record.bonus
+		is_first = record.first
+	else:
+		next.stars[id] = maxi(rank,next.stars[id])
+		bonus = int(victory)*(30+id*2+rank*5)
+	var coins: int = int(battle.kills*.34)+bonus+int(is_first)*80
 	var earned: int = int(battle.kills*.55)+int(victory)*34
-	next.stars[id] = maxi(rank,next.stars[id])
 	next.gold += coins
 	next.xp += earned
 	next.runs += 1
@@ -152,4 +162,4 @@ func settle(battle) -> Dictionary:
 	if not commit(next):
 		return {"saved":false,"gold":0,"xp":0,"first":false}
 	battle.reward_claimed = true
-	return {"saved":true,"gold":coins,"xp":earned,"first":is_first}
+	return {"saved":true,"gold":coins,"xp":earned,"first":is_first,"summary":summary}

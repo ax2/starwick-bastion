@@ -1,5 +1,8 @@
 extends RefCounted
 const Campaign = preload("res://core/campaign.gd")
+const Trials = preload("res://core/trials.gd")
+var kind := 0
+var start_day := 0
 var mission := 0
 var contract: Array
 var reward_claimed := false
@@ -104,6 +107,7 @@ func start_wave() -> void:
 	spawn_cd = 0.15
 	rest = 0
 	rate = (1.0 + 0.27 * (wave-1)) * config.hp*contract[2]
+	Trials.tune(self)
 	emit({"type":"wave","wave":wave})
 
 func price() -> int:
@@ -183,6 +187,10 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 	var f := {"id":ordinal,"kind":kind,"lane":lane,"p":pos,"hp":hp,"full":hp,
 		"speed":d.speed*C.REGIONS[region].speed*contract[3],"stun":0.0,"combo":0.0,"phase":0,"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
 		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5}
+	if self.kind==Trials.Kind.DAILY and start_day%4==0:
+		f.speed *= 1.25
+	if self.kind==Trials.Kind.ENDLESS:
+		f.speed *= 1.0+minf(.65,wave*.013)
 	foes.append(f)
 	return f
 
@@ -373,10 +381,10 @@ func advance_enemy(f: Dictionary) -> void:
 	f.p += f.speed*DT*(0.51 if f.chill>0 else 1.0)
 
 func finish_wave() -> void:
-	if wave >= total:
+	if total>0 and wave >= total:
 		state = "won"
 		return
-	if wave%2==0:
+	if wave%2==0 or kind==Trials.Kind.RUSH:
 		tactics.offer()
 		if not tactics.offered.is_empty():
 			state = "draft"
@@ -401,7 +409,7 @@ func advance_wave():
 	if wave%2==0 and talent==3 and mission!=13:
 		gate = mini(gate+1,max_gate)
 	wave += 1
-	mana += 4 if mission==7 else 10
+	mana += 42 if kind==Trials.Kind.RUSH else (4 if mission==7 else 10)
 	start_wave()
 
 func skill() -> bool:
@@ -426,6 +434,12 @@ func skill() -> bool:
 			tactics.buff = 6.0*minf(mult,1.5)
 			mana += int((tactics.level-1)/3.0)
 	collect_dead()
+	return true
+
+func withdraw() -> bool:
+	if kind!=Trials.Kind.ENDLESS or state!="live" or wave<=1:
+		return false
+	state = "retired"
 	return true
 
 func tick() -> void:
@@ -474,6 +488,8 @@ func tick() -> void:
 			if f.kind>=6:
 				cast_lane = -1
 				boss_type = -1
+				if kind==Trials.Kind.RUSH:
+					gate = 0
 			leaks += 1
 			foes.remove_at(i)
 			emit({"type":"breach","lane":f.lane})

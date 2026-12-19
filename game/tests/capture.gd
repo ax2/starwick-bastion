@@ -1,4 +1,5 @@
 extends SceneTree
+const Bot = preload("res://tests/player.gd")
 var app
 var target: String
 
@@ -97,7 +98,7 @@ func check():
 			app._process(0.12)
 			await save_frame("hero_skill")
 		if i%28==0:
-			auto_action(app.game)
+			Bot.act(app.game)
 		app._process(1.0/30)
 		if app.game.cast_lane>=0:
 			await save_frame("warning")
@@ -107,19 +108,25 @@ func check():
 	app.open_info("guide")
 	app.book_tab=3
 	await save_frame("reactions")
+	app.home()
+	app.dispatch("trials")
+	await save_frame("trials")
+	app.dispatch("trial3")
+	await save_frame("daily")
+	app.home()
+	app.dispatch("trials")
+	app.dispatch("trial1")
+	app.dispatch("start")
+	for frame in range(4800):
+		if app.modal=="draft":
+			app.dispatch("card0")
+		if frame%31==0:
+			Bot.act(app.game)
+		app._process(1.0/30.0)
+		if app.game.wave>=6 and app.game.foes.size()>=4:
+			await save_frame("night")
+			app.dispatch("pause")
+			app.dispatch("retire")
+			await save_frame("retreat")
+			break
 	quit()
-
-func auto_action(g):
-	if g.summon():
-		return
-	for a in range(9):
-		for b in range(9):
-			if g.pair(a,b):
-				g.move(a,b)
-				return
-	if g.board.find(null)<0 and g.mana>g.price():
-		var weak := 0
-		for j in range(1,9):
-			if g.board[j].star<g.board[weak].star:
-				weak=j
-		g.sell(weak)

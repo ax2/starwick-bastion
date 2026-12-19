@@ -47,7 +47,7 @@ func process_effects(delta: float):
 		match e.type:
 			"wave":
 				intro = 1.35
-				if game.wave%5==0:
+				if game.wave%5==0 or game.kind==2:
 					audio.play("alarm")
 			"summon":
 				audio.play("deploy")
@@ -287,7 +287,7 @@ func header():
 	icon(4,46,48,61)
 	meter(Rect2(83,52,148,18),game.gate/float(game.max_gate),Color("59e3b4") if game.gate>3 else Color("ff7772"))
 	label("城防  %d / %d"%[game.gate,game.max_gate],156,31,23,CREAM,159)
-	label("第 %d / %d 波"%[game.wave,game.total],355,35,30,GOLD,195)
+	label("第 %d / %d 波"%[game.wave,game.total] if game.total>0 else "无尽  %d 波"%game.wave,355,35,30,GOLD,195)
 	meter(Rect2(264,64,182,12),float(game.spawned)/maxi(1,game.spawned+game.queue.size()),Color("fcb453"))
 	button("speed",Rect2(472,13,103,77),"%d×"%speed,"blue",29)
 	button("pause",Rect2(585,13,118,77),"暂停","dark",26)
@@ -380,7 +380,7 @@ func draw_field():
 	if game.state=="ready":
 		draw_forecast()
 	elif intro>0:
-		var boss: bool = game.wave%5==0
+		var boss: bool = game.wave%5==0 or game.kind==2
 		var msg := "首领来袭" if boss else "第 %d 波"%game.wave
 		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)
 		label(msg,360,board_y*.48+35,31,RED if boss else GOLD)
@@ -391,6 +391,19 @@ func draw_field():
 func draw_forecast():
 	var y := board_y*.52
 	var def = C.REGIONS[game.region]
+	if game.kind!=0:
+		var headline: String = Game.Trials.NAMES[game.kind]
+		var desc: String = ["","每 5 波切换战区，暂停可撤离","连续击退三位首领，突破即失败",Game.Trials.DAILY_RULES[game.start_day%4][1]][game.kind]
+		panel(Rect2(66,y-169,588,362),Color("0d203ef5"),GOLD,32,3)
+		label(headline,360,y-116,39,GOLD)
+		sprite("guard",game.tactics.hero+6,Vector2(193,y+7),113)
+		label(Tactics.HEROES[game.tactics.hero].name,193,y+88,23,TEAL)
+		label("迎战",356,y+7,26,BLUE)
+		var boss: int = def.boss if game.kind!=2 else 6
+		sprite("rift",boss,Vector2(524,y+7),115)
+		label(C.FOES[boss].name,524,y+88,23,RED)
+		label(desc,360,y+150,24,CREAM,548)
+		return
 	panel(Rect2(71,y-155,578,324),Color("0d203ef5"),GOLD,32,3)
 	label(game.contract[0],360,y-102,40,GOLD)
 	title_rule(y-57,348)

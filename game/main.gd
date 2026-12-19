@@ -1,4 +1,4 @@
-extends "res://ui/market_view.gd"
+extends "res://ui/trial_view.gd"
 
 const Profile = preload("res://core/profile.gd")
 const Campaign = preload("res://core/campaign.gd")
@@ -57,6 +57,7 @@ func select_stage(id: int):
 
 func home():
 	mode = "home"
+	trial = 0
 	modal = ""
 	game = null
 	fx.clear()
@@ -74,9 +75,7 @@ func new_battle():
 	shake = 0
 	accum = 0
 	fx.clear()
-	game = Game.new(ui_seed if ui_seed else randi(),region,hero,current_stage%Campaign.WIDTH)
-	game.tactics.automatic = auto_skill
-	Growth.prepare(game,profile.p)
+	game = create_run(ui_seed if ui_seed else randi(),region,current_stage%Campaign.WIDTH,hero,auto_skill)
 	audio.score("siege")
 
 func done():
@@ -90,7 +89,7 @@ func done():
 
 func _process(delta):
 	t += delta
-	if modal=="market":
+	if modal in ["market","trials"]:
 		update_market_time()
 	tip_time = maxf(0,tip_time-delta)
 	if mode=="battle" and modal=="":
@@ -116,7 +115,7 @@ func _draw():
 		var jitter := Vector2(sin(t*146),cos(t*212))*shake if modal=="" else Vector2.ZERO
 		draw_set_transform(jitter)
 		draw_field()
-		if game.state=="ready" and profile.p.equipped:
+		if game.state=="ready" and profile.p.equipped and trial!=Trials.Kind.DAILY:
 			var item = Market.RATIONS[profile.p.equipped-1]
 			panel(Rect2(111,board_y-135,498,74),NIGHT,TEAL,26)
 			icon(item[2],161,board_y-98,57)
@@ -145,7 +144,8 @@ func draw_home():
 	interactive("map",Rect2(178,y-43,364,86))
 	button("prev",Rect2(90,y-39,80,85),"<","blue",38)
 	button("next",Rect2(550,y-39,80,85),">","blue",38)
-	button("battle",Rect2(112,y+47,496,105),"开始守卫","gold",40,5)
+	button("battle",Rect2(93,y+47,317,105),"开始守卫","gold",34,5)
+	button("trials",Rect2(427,y+47,198,105),"试炼","mint",32,3)
 	button("help",Rect2(511,28,83,82),"?","dark",38)
 	var actions := ["heroes","map_menu","workshop","market","guide"]
 	for i in range(actions.size()):
@@ -161,6 +161,9 @@ func draw_home():
 
 func draw_panel():
 	var cy := h*.5
+	if modal=="trials":
+		trials_menu(cy)
+		return
 	if modal=="market":
 		market_menu(cy)
 		return
@@ -184,6 +187,8 @@ func draw_panel():
 	panel(Rect2(45,y,630,height),NIGHT,GOLD,34,3)
 	panel(Rect2(55,y+10,610,height-20),Color.TRANSPARENT,Color("415880"),26,2)
 	var titles := {"pause":"战斗暂停","outcome":"守卫成功" if result_stars else "防线失守","settings":"游戏设置","help":"作战指南","exit":"离开星炬堡垒？","credits":"制作与许可"}
+	if modal=="outcome" and trial==Trials.Kind.ENDLESS:
+		titles.outcome = "无尽战报"
 	label(titles.get(modal,""),360,y+67,43,GOLD)
 	title_rule(y+123)
 	match modal:
@@ -191,7 +196,7 @@ func draw_panel():
 			button("resume",Rect2(102,y+162,516,90),"继续战斗","gold")
 			button("guide",Rect2(102,y+273,244,86),"图鉴","blue",29,6)
 			button("settings",Rect2(374,y+273,244,86),"设置","blue",29,12)
-			button("retire",Rect2(102,y+377,516,82),"结束本局并返回","dark",27)
+			button("retire",Rect2(102,y+377,516,82),"撤离并结算" if trial==1 and game.wave>1 else "结束本局并返回","dark",27)
 		"help":
 			var info := [
 				["守住三路","同列火力最强，跨列支援只造成 60% 伤害。"],
@@ -218,11 +223,16 @@ func draw_panel():
 				label(["Starwick Bastion  /  MIT","引擎   Godot 4.6.2   ·   godotengine.org/license","字体   Noto Sans SC 子集   ·   SIL OFL 1.1","美术   ImageGen      音乐   Starwick"][i],360,y+184+55*i,24,CREAM,548)
 			button("to_settings",Rect2(115,y+395,490,82),"返回设置","blue")
 		"outcome":
-			for i in range(3):
-				sprite("item",2,Vector2(240+120*i,y+213-16*(i%2)),108,Color.WHITE if i<result_stars else Color("475778"))
-			label("击退 %d     合成 %d     守卫 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
+			if trial==Trials.Kind.ENDLESS:
+				icon(4,360,y+209,132)
+				label(str(maxi(0,game.wave-1)),360,y+207,47,CREAM,100,8)
+			else:
+				for i in range(3):
+					sprite("item",2,Vector2(240+120*i,y+213-16*(i%2)),108,Color.WHITE if i<result_stars else Color("475778"))
+			label("击退 %d     合成 %d     到达第 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
 			label("城防剩余 %d / %d    ·    用时 %d 秒"%[game.gate,game.max_gate,ceili(game.elapsed)],360,y+372,25,TEAL)
-			label("城防完好，取得三星！" if result_stars==3 else "留意薄弱路线，合成可清除同列敌人",360,y+438,26,GOLD,541)
+			var advice := "城防完好，取得三星！" if result_stars==3 else "留意薄弱路线，合成可清除同列敌人"
+			label(reward.get("summary","") if trial!=0 else advice,360,y+438,26,GOLD,541)
 			var msg := "金币 +%d     经验 +%d"%[reward.gold,reward.xp]
 			if reward.first:
 				msg = "首次守住！  "+msg
@@ -230,7 +240,10 @@ func draw_panel():
 			button("home",Rect2(78,y+593,179,88),"主城","blue",27)
 			button("battle",Rect2(267,y+593,179,88),"再战","blue",27)
 			var go: bool = result_stars>0 and current_stage%5<4 and reward.saved
-			button("forward" if go else "map",Rect2(456,y+593,183,88),"下一关" if go else "战役","gold",27)
+			if trial:
+				button("trials",Rect2(456,y+593,183,88),"试炼","gold",27)
+			else:
+				button("forward" if go else "map",Rect2(456,y+593,183,88),"下一关" if go else "战役","gold",27)
 		"exit":
 			label("当前战斗将会结束",360,y+180,28,CREAM)
 			button("back",Rect2(96,y+228,246,80),"取消","blue")
@@ -365,9 +378,19 @@ func dispatch(key: String):
 			if Campaign.room(current_stage+1,profile.p.stars):
 				select_stage(current_stage+1)
 				new_battle()
-		"home","retire": home()
+		"home": home()
+		"retire":
+			if game.withdraw():
+				done()
+			else:
+				home()
+		"trials":
+			if modal=="outcome":
+				home()
+			update_market_time()
+			open_info("trials")
 		"start":
-			if game.state=="ready" and Market.consume(profile,game):
+			if game.state=="ready" and (trial==Trials.Kind.DAILY or Market.consume(profile,game)):
 				selected = -1
 				game.start()
 			elif game.state=="ready":
@@ -384,7 +407,7 @@ func dispatch(key: String):
 				game.tactics.automatic = auto_skill
 		"skill":
 			if not game.skill():
-				notify_player("能量满且有敌人时，点击释放"+Tactics.HEROES[hero].skill,board_y-75)
+				notify_player("能量满且有敌人时，点击释放"+Tactics.HEROES[game.tactics.hero].skill,board_y-75)
 		"pause": modal = "pause"
 		"back": go_back()
 		"resume": modal = ""
@@ -400,7 +423,10 @@ func dispatch(key: String):
 			else:
 				notify_player("至少保留一名守卫",board_y-90)
 		_:
-			if modal=="market":
+			if key.begins_with("trial") and modal=="trials":
+				trial = int(key.right(1))
+				new_battle()
+			elif modal=="market":
 				market_action(key)
 			elif modal=="workshop":
 				workshop_action(key)

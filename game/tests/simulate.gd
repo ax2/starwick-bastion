@@ -1,20 +1,6 @@
 extends SceneTree
+const Bot = preload("res://tests/player.gd")
 const Game = preload("res://core/battle.gd")
-
-func act(g) -> void:
-	if g.summon():
-		return
-	for a in range(9):
-		for b in range(9):
-			if g.pair(a,b):
-				g.move(a,b)
-				return
-	if g.board.find(null) < 0 and g.mana > g.price():
-		var weak := 0
-		for i in range(1,9):
-			if g.board[i].star < g.board[weak].star:
-				weak = i
-		g.sell(weak)
 
 func run_sim(n: int, cadence: int, region := 0, stage := 0, hero := 0) -> Array:
 	var g = Game.new(n,region,hero,stage)
@@ -23,7 +9,7 @@ func run_sim(n: int, cadence: int, region := 0, stage := 0, hero := 0) -> Array:
 	g.tactics.automatic = cadence>0
 	for i in range(6000):
 		if cadence > 0 and i%cadence == 0:
-			act(g)
+			Bot.act(g)
 		if g.state=="draft":
 			g.choose(0)
 		g.tick()
