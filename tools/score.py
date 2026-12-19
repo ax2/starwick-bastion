@@ -1,5 +1,6 @@
 """Original offline score and short interface sounds. Requires numpy and soundfile."""
 from pathlib import Path
+import sys
 import numpy as np
 import soundfile as sf
 
@@ -59,6 +60,26 @@ def loop(fast):
     for delay,gain in [(.26,.18),(.52,.11),(.76,.065)]:
         mix += np.roll(mix[:,::-1],round(delay*rate),axis=0)*gain
     write('siege' if fast else 'dawn',mix,.56)
+
+def weapon_sounds():
+    # Short, contrasting envelopes with a separate noise stream for repeatable synthesis.
+    t = np.arange(round(rate*.32))/rate
+    hiss = np.random.default_rng(334).standard_normal(len(t))
+    smooth = np.convolve(hiss,np.ones(24)/24,mode='same')
+    env = (1-np.exp(-460*t))*np.exp(-16*t)*np.minimum(1,(.32-t)*50)
+    phase = 2*np.pi
+    fire = np.sin(phase*(t*106 + 24*(1-np.exp(-17*t)))) + smooth*2.8
+    ice = np.sin(phase*1046*t) + .55*np.sin(phase*1575*t)+.31*np.sin(phase*2507*t)
+    lightning = .44*hiss + np.sin(phase*233*t + 8*np.sin(phase*89*t))
+    lightning *= .34 + .66*np.square(np.cos(phase*13*t))
+    shell = np.sin(phase*(69*t + 4*(1-np.exp(-96*t)))) + smooth + .23*hiss*np.exp(-50*t)
+    acid = .55*smooth + np.sin(phase*(t*260+860*t*t)+2*np.sin(phase*t*29))
+    for n,sound in enumerate([fire,ice,lightning,shell,acid],1):
+        write('attack'+str(n),sound*env,.27 if n!=4 else .33)
+
+weapon_sounds()
+if '--weapons' in sys.argv:
+    raise SystemExit
 
 for fast in [False,True]:
     loop(fast)

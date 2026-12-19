@@ -17,6 +17,9 @@ func _ready():
 		voices.append(player)
 	for s in ["win","defeat","merge","deploy","select","alarm","skill","impact","shot","break","dawn","siege"]:
 		samples[s] = load("res://audio/%s.ogg"%s)
+	samples["attack0"]=samples.shot
+	for i in range(1,6):
+		samples["attack"+str(i)] = load("res://audio/attack%d.ogg"%i)
 
 func score(id: String):
 	if DisplayServer.get_name()=="headless":
@@ -35,11 +38,13 @@ func score(id: String):
 
 func play(id: String):
 	var now := Time.get_ticks_msec()
-	if DisplayServer.get_name()=="headless" or not enabled or now - times.get(id,-500) < (140 if id in ["shot","impact"] else 55):
+	var attack := id.begins_with("attack")
+	var channel := "shot" if attack else id
+	if DisplayServer.get_name()=="headless" or not enabled or now - times.get(channel,-500) < (100 if attack else (140 if id=="impact" else 55)):
 		return
-	times[id] = now
+	times[channel] = now
 	var v = voices[cursor]
 	cursor = (cursor+1)%voices.size()
 	v.stream = samples[id]
-	v.volume_db = -13 if id in ["shot","impact"] else -5
+	v.volume_db = -13 if attack or id=="impact" else -5
 	v.play()

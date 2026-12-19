@@ -1,4 +1,4 @@
-extends "res://ui/voyage_view.gd"
+extends "res://ui/report_view.gd"
 
 const Book = preload("res://core/checkpoint.gd")
 var pending
@@ -230,6 +230,9 @@ func draw_panel():
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
 		return
+	if modal=="report":
+		report_menu(cy)
+		return
 	if modal=="voyage":
 		voyage_menu()
 		return
@@ -257,7 +260,7 @@ func draw_panel():
 	if modal=="guide":
 		guide(cy)
 		return
-	var height: float = {"pause":500,"outcome":729,"settings":781,"help":730,"exit":344,"credits":520}.get(modal,430)
+	var height: float = {"pause":500,"outcome":794,"settings":781,"help":730,"exit":344,"credits":520}.get(modal,430)
 	var y: float = cy-height*.5
 	panel(Rect2(45,y,630,height),NIGHT,GOLD,34,3)
 	panel(Rect2(55,y+10,610,height-20),Color.TRANSPARENT,Color("415880"),26,2)
@@ -269,8 +272,9 @@ func draw_panel():
 	match modal:
 		"pause":
 			button("resume",Rect2(102,y+162,516,90),"继续战斗","gold")
-			button("guide",Rect2(102,y+273,244,86),"图鉴","blue",29,6)
-			button("settings",Rect2(374,y+273,244,86),"设置","blue",29,12)
+			button("report",Rect2(102,y+273,164,86),"战况","blue",26)
+			button("guide",Rect2(278,y+273,164,86),"图鉴","blue",26)
+			button("settings",Rect2(454,y+273,164,86),"设置","blue",26)
 			button("retire",Rect2(102,y+377,516,82),"撤离并结算" if trial==1 and game.wave>1 else "结束本局并返回","dark",27)
 		"help":
 			var info := [
@@ -316,21 +320,23 @@ func draw_panel():
 			var lead: int = game.hits_by_kind.find(peak)
 			var hero_name: String = Tactics.HEROES[game.tactics.hero].name
 			var top_name: String = C.GUARDS[lead].name if lead<6 else hero_name
+			var stat := "战场详情   >"
 			if peak>0:
-				label("主力  %s   ·   伤害 %d   ·   打断 %d 次"%[top_name,peak,game.interrupted],360,y+555,22,BLUE,532)
+				stat="主力  %s    ·    伤害 %d    ·    查看战报   >"%[top_name,peak]
+			button("report",Rect2(81,y+552,558,79),stat,"dark",23)
 			var msg := "金币 +%d     经验 +%d"%[reward.gold,reward.xp]
 			if reward.first:
 				msg = "首次守住！  "+msg
 			label(msg if reward.saved else "未能保存，本局暂未结算",360,y+511,28,GOLD,545)
-			button("home",Rect2(78,y+593,179,88),"主城","blue",27)
-			button("battle",Rect2(267,y+593,179,88),"再战","blue",27)
+			button("home",Rect2(78,y+656,179,88),"主城","blue",27)
+			button("battle",Rect2(267,y+656,179,88),"再战","blue",27)
 			var go: bool = result_stars>0 and current_stage%5<4 and reward.saved
 			if trial==Trials.Kind.VOYAGE:
-				button("voyage",Rect2(456,y+593,183,88),"远征","gold",27)
+				button("voyage",Rect2(456,y+656,183,88),"远征","gold",27)
 			elif trial:
-				button("trials",Rect2(456,y+593,183,88),"试炼","gold",27)
+				button("trials",Rect2(456,y+656,183,88),"试炼","gold",27)
 			else:
-				button("forward" if go else "map",Rect2(456,y+593,183,88),"下一关" if go else "战役","gold",27)
+				button("forward" if go else "map",Rect2(456,y+656,183,88),"下一关" if go else "战役","gold",27)
 		"exit":
 			label("本地进度已自动保存" if not profile.readonly else "目前为只读模式",360,y+180,28,CREAM)
 			button("back",Rect2(96,y+228,246,80),"取消","blue")
@@ -405,7 +411,8 @@ func draft_menu(cy: float):
 		glow(Vector2(160,at),90,Color(c,.32))
 		icon(data[2],160,at,108)
 		label(data[0],421,at-33,33,CREAM,390)
-		label(data[1],421,at+24,24,c,386)
+		var details: String = "城防上限 +3，本关禁疗" if game.mission==13 and id==2 else data[1]
+		label(details,421,at+24,24,c,386)
 		mark(Vector2(624,at-66),10,c)
 	label("强化持续至战斗结束",360,y+837,24,GOLD)
 
@@ -425,7 +432,8 @@ func guide(cy: float):
 			label(">",174,v,27,GOLD)
 			label(pair[0],448,v-23,30,GOLD)
 			label(pair[3],448,v+25,23,CREAM,365)
-		label("同列部署，左侧守卫先施加状态",360,y+856,26,TEAL)
+		label("按图示顺序命中同一目标，触发联动",360,y+856,26,TEAL,588)
+		label("伤害带 ! 表示克制，带 ↓ 表示抵抗",360,y+912,23,BLUE,571)
 		button("back",Rect2(91,y+947,538,85),"返回","blue")
 		return
 	for i in range(3 if book_tab==2 else 6):
@@ -537,6 +545,9 @@ func dispatch(key: String):
 			quote={}
 			open_info("market")
 		"hero_open": open_info("heroes")
+		"report":
+			report_page=0
+			open_info("report")
 		"evolution": show_elite = not show_elite
 		"guide","settings","help","heroes","workshop": open_info(key)
 		"auto":
@@ -560,7 +571,9 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if key.begins_with("scout") and modal=="voyage":
+			if key.begins_with("report_tab") and modal=="report":
+				report_page=int(key.right(1))
+			elif key.begins_with("scout") and modal=="voyage":
 				scout=int(key.right(1))
 			elif key.begins_with("isle") and modal=="route":
 				if Voyage.visit(game,int(key.right(1))):

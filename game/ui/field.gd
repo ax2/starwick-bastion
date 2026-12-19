@@ -1,4 +1,4 @@
-extends "res://ui/canvas.gd"
+extends "res://ui/projectiles.gd"
 const Game = preload("res://core/battle.gd")
 const Tactics = preload("res://core/tactics.gd")
 const Sounds = preload("res://ui/sound.gd")
@@ -42,6 +42,10 @@ func process_effects(delta: float):
 			fx.remove_at(i)
 	if game == null:
 		return
+	var recent := {}
+	for old in fx:
+		if old.type=="hit" and old.age<.14:
+			recent[old.id]=old
 	for e in game.events:
 		e.age = 0.0
 		e.life = .35
@@ -74,11 +78,24 @@ func process_effects(delta: float):
 				e.life = .91
 				audio.play("skill")
 			"shot":
-				audio.play("shot")
+				audio.play("attack"+str(e.kind))
 				e.life = .20
 			"arc":
 				e.life = .21
 			"hit":
+				if e.amount==0:
+					continue
+				if recent.has(e.id):
+					var note = recent[e.id]
+					if e.amount>note.top:
+						note.kind=e.kind
+						note.top=e.amount
+						note.affinity=e.affinity
+					note.amount+=e.amount
+					note.p=e.p
+					continue
+				e.top=e.amount
+				recent[e.id]=e
 				audio.play("impact")
 				e.life = .48
 			"breach":
@@ -95,14 +112,6 @@ func process_effects(delta: float):
 		if e.type!="wave" and (fx.size()<[54,100,200][quality] or e.type in ["merge","interrupt","hero","breach"]):
 			fx.append(e)
 	game.events.clear()
-
-func lightning(a: Vector2,b: Vector2,c: Color,phase: float):
-	var pts := PackedVector2Array([a])
-	for j in range(1,8):
-		pts.append(a.lerp(b,j/8.0)+Vector2(sin(phase*20+j*9),cos(j*7))*11)
-	pts.append(b)
-	draw_polyline(pts,Color(c,.56),12,true)
-	draw_polyline(pts,c.lightened(.67),3,true)
 
 func flare(pos: Vector2,ratio: float,radius: float,c: Color):
 	var alpha := 1.0-ratio
@@ -178,27 +187,28 @@ func effects():
 			"shot":
 				var from := rowpos(e.slot)-Vector2(0,22)
 				var dest := track(e.lane,e.p)
-				if e.kind==3:
-					lightning(from,dest,c,a)
-				else:
-					var p := from.lerp(dest,minf(1,a*1.55))
-					var tail := p.direction_to(from)*minf(110,p.distance_to(from))
-					draw_line(p+tail,p,Color(c,.48*(1-a)),10,true)
-					draw_line(p+tail*.55,p,c,4,true)
-					glow(p,33,c)
-					draw_circle(p,6 if e.kind!=4 else 11,Color.WHITE)
+				missile(from,dest,e.kind,e.star,a,c)
 			"arc":
-				lightning(track(e.x,e.y),track(e.lane,e.p),c,a)
+				bolt(track(e.x,e.y),track(e.lane,e.p),c,a)
 			"hit":
 				var p := track(e.lane,e.p)
 				if a<.45:
 					mark(p,(1-a)*23,Color.WHITE)
 				if show_damage:
-					label(str(e.amount),p.x+sin(e.id*42)*30,p.y-16-48*a,29 if e.amount>=40 else 23,Color(c.lightened(.16),1-a*a),103,5)
+					var x: float = p.x+sin(e.id*42)*36
+					var y: float = maxf(119,p.y-18-64*a)
+					var ink := GOLD if e.affinity==1 else (BLUE if e.affinity==-1 else c.lightened(.26))
+					var amount := str(e.amount)
+					if e.affinity==1:
+						amount+="!"
+					elif e.affinity==-1:
+						amount="↓"+amount
+					label(amount,x,y,31 if e.affinity==1 else (26 if e.amount>=40 else 23),Color(ink,1-a*a),117,6)
 			"hero":
 				hero_burst(e.hero,a)
 			"reaction":
 				var p := track(e.lane,e.p)
+				resonance(p,e.combo,a)
 				flare(p,a,97,c)
 				label(C.REACTIONS[e.combo][0],p.x,p.y-60-a*75,30,Color(CREAM,1-a*.7),166,6)
 			"interrupt":
@@ -235,7 +245,7 @@ func hero_burst(which: int,a: float):
 						draw_line(center,p,Color(color,(1-a)*.65),5,true)
 						gem(p,28*(1-a),Color.WHITE)
 				2:
-					lightning(rowpos(i),pos,color,a)
+					bolt(rowpos(i),pos,color,a)
 		draw_arc(center,maxf(1,radius),0,TAU,72,Color(color,(1-a)*.67),8,true)
 		for j in range(17):
 			mark(center+Vector2.RIGHT.rotated(j*TAU/17+a)*radius,16*(1-a),Color.WHITE)
@@ -451,8 +461,13 @@ func draw_field():
 		var p := track(i,992)
 		draw_line(p+Vector2(-74,0),p+Vector2(74,0),Color("ffd693"),3,true)
 		gem(p,8,GOLD)
+	var front := [0.0,0.0,0.0]
 	for f in game.foes:
 		monster(f)
+		front[f.lane]=maxf(front[f.lane],f.p)
+	for i in range(3):
+		if front[i]>=810:
+			danger_bar(track(i,992),front[i]/1000.0)
 	if game.focus_id>=0:
 		for f in game.foes:
 			if f.id==game.focus_id:

@@ -103,6 +103,13 @@ func check():
 		if app.modal=="outcome":
 			break
 	await save_frame("outcome")
+	app.dispatch("report")
+	await save_frame("damage")
+	app.dispatch("report_tab1")
+	await save_frame("perks")
+	app.dispatch("report_tab2")
+	await save_frame("lanes")
+	app.dispatch("back")
 	app.dispatch("map")
 	await save_frame("map")
 	app.dispatch("home")
@@ -175,6 +182,10 @@ func check():
 		app._process(1.0/30.0)
 		if app.modal=="outcome":
 			await save_frame("voyage_end")
+			app.dispatch("report")
+			app.dispatch("report_tab1")
+			await save_frame("journey")
+			app.dispatch("back")
 			print("Voyage win ",app.profile.p.voyage_clear," stars ",app.profile.stars()," route ",app.game.routes)
 			break
 	if app.modal!="outcome" or app.profile.p.voyage_clear!=1:
@@ -182,4 +193,49 @@ func check():
 	else:
 		app.dispatch("voyage")
 		await save_frame("next_depth")
+	await effects_fixture()
 	quit()
+
+# Controlled render fixture, kept separate from the scenario above.
+func effects_fixture():
+	app.home()
+	app.new_battle()
+	app.dispatch("start")
+	var g=app.game
+	g.events.clear()
+	g.rate=50
+	app.intro=0
+	for i in range(6):
+		g.board[i]=g.new_unit(i,3)
+		var f=g.spawn([2,5,1,0,3,4][i],i%3,148+floori(i/3.0)*437)
+		g.attack(i,g.board[i],f)
+	app.process_effects(0)
+	app.process_effects(.086)
+	await save_frame("weapons")
+	app.fx.clear()
+	g.events.clear()
+	for i in range(4):
+		g.react(g.foes[i],i)
+	app.process_effects(0)
+	app.process_effects(.17)
+	await save_frame("chains")
+	app.fx.clear()
+	g.foes[3].p=847
+	g.foes[5].p=927
+	await save_frame("danger")
+	app.dispatch("pause")
+	await save_frame("paused")
+	app.dispatch("report")
+	app.dispatch("report_tab1")
+	g.tactics.earned.assign([0,1,2,3,4,5,6,7,8,9])
+	await save_frame("ten_perks")
+	app.dispatch("back")
+	app.dispatch("resume")
+	for i in [1,2]:
+		app.fx.clear()
+		g.tactics.hero=i
+		g.tactics.energy=100
+		g.skill()
+		app.process_effects(0)
+		app.process_effects(.26)
+		await save_frame("ultimate"+str(i))

@@ -205,17 +205,18 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 	foes.append(f)
 	return f
 
-func damage(f: Dictionary, amount: float, kind: int) -> void:
+func damage(f: Dictionary, amount: float, kind: int,affinity:=0) -> void:
 	if f.hp <= 0:
 		return
-	hits_by_kind[kind] += maxi(0,roundi(minf(amount,f.hp)))
+	var dealt := maxi(0,roundi(minf(amount,f.hp)))
+	hits_by_kind[kind] += dealt
 	f.hp -= amount
 	if f.kind>=6 and cast_lane>=0:
 		cast_hp -= amount
 		if cast_hp<=0 and f.hp>0:
 			stop_cast()
 	f.flash = 0.11
-	emit({"type":"hit","kind":kind,"lane":f.lane,"p":f.p,"amount":roundi(amount),"id":f.id})
+	emit({"type":"hit","kind":kind,"lane":f.lane,"p":f.p,"amount":dealt,"id":f.id,"affinity":affinity})
 
 func strike(f: Dictionary, kind: int, power: float) -> void:
 	var value: float = power * C.GUARDS[kind].vs[f.kind]
@@ -257,7 +258,8 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 		5:
 			f.venom = 2.5
 			f.poison = maxf(f.poison,power*0.32)
-	damage(f,value,kind)
+	var multiplier: float = C.GUARDS[kind].vs[f.kind]
+	damage(f,value,kind,1 if multiplier>=1.4 else (-1 if multiplier<.7 else 0))
 
 func react(f: Dictionary, combo: int) -> void:
 	reactions[combo] += 1
@@ -343,7 +345,7 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	power *= (1+(mastery[k]-1)*.025)*power_mod
 	if index<3 and talent==1:
 		power *= 1.18
-	emit({"type":"shot","slot":index,"kind":k,"lane":target.lane,"p":target.p})
+	emit({"type":"shot","slot":index,"kind":k,"star":unit.star,"lane":target.lane,"p":target.p})
 	strike(target,k,power)
 	if elite:
 		if k==1:

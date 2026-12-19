@@ -44,6 +44,8 @@ godot --path game
 | 英雄与工坊 | 3 位英雄各 30 级、6 名守卫各 20 级、3 项研究、3 个天赋和 6 件遗物。可同时装备两件遗物。 |
 | 星港集市 | 只使用游戏金币。每日礼盒、轮换折扣、出战补给、离线矿场与成就奖励。无联网和真实支付。 |
 
+**战场反馈**　金色数字带 `!` 表示明显克制，`↓` 代表伤害受抵抗。城墙上的红色警示会标出即将被突破的路线。暂停后打开「战况」，或在结算页选择「查看战报」，可查阅有效伤害、强化、航线和每路突破次数。
+
 **搭配示例**　用霜铃减速后让铜锤触发碎冰，或用荆棘封锁骨医的治疗，再让烬火引发毒爆。暂停界面的图鉴可查阅所有克制和联动。
 
 本地存档为 `user://progress.json`。Windows 通常位于 `%APPDATA%\StarwickBastion`。每波开始保存，意外退出可从该波起点继续。升级前可自行备份整个存档目录，避免同时运行多份客户端。商店和每日挑战以本机时间为准。
@@ -96,5 +98,5 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 - `game/core` 负责固定步长战斗、数值与存档，`game/ui` 负责绘制、特效和交互，`game/tests` 包含机制、操作、存储、模拟与截图用例。
 - 项目代码、自制音频与原创图像采用 [MIT](LICENSE)。美术由内置 ImageGen 生成。
 - [Starwick SC](game/fonts) 是 Noto Sans SC 的中文子集，遵循 [SIL OFL 1.1](game/credits/OFL.txt)。用 `tools/font.py` 和 Noto Sans SC 可变字体重建，依赖 fontTools。
-- [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。
+- [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。可加 `--weapons` 仅生成五种新武器的音色。
 - [Godot 引擎许可](game/credits/Godot.txt) 与 [第三方声明](game/credits/Godot-third-party.txt) 随附。

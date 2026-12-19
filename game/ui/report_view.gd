@@ -1,0 +1,91 @@
+extends "res://ui/voyage_view.gd"
+
+var report_page := 0
+
+func report_menu(cy: float):
+	var y := cy-555
+	panel(Rect2(26,y,668,1110),NIGHT,GOLD,34,3)
+	label("战 场 详 情",360,y+60,41,GOLD)
+	var name: String = game.contract[0] if game.kind==0 else Trials.NAMES[game.kind]
+	if game.kind==Trials.Kind.VOYAGE:
+		name+=" %d 阶"%game.depth
+	label("%s    ·    第 %d 波    ·    %d 秒"%[name,game.wave,ceili(game.elapsed)],360,y+119,24,BLUE,560)
+	for idx in range(3):
+		button("report_tab"+str(idx),Rect2(58+204*idx,y+165,196,82),["伤害贡献","本局强化","联动防线"][idx],"gold" if idx==report_page else "dark",25)
+	match report_page:
+		0: score_panel(y)
+		1: perks_panel(y)
+		2: lanes_panel(y)
+	button("back",Rect2(82,y+995,556,84),"返回","blue",29)
+
+func score_panel(y: float):
+	var order := [0,1,2,3,4,5,6]
+	order.sort_custom(func(a,b): return game.hits_by_kind[a]>game.hits_by_kind[b])
+	var total := 0
+	for n in game.hits_by_kind:
+		total += n
+	var leader: int = game.hits_by_kind.max()
+	for i in range(7):
+		var id: int = order[i]
+		var v := y+311+i*88
+		var data = C.GUARDS[id] if id<6 else Tactics.HEROES[game.tactics.hero]
+		var amount: int = game.hits_by_kind[id]
+		var pct := 100.0*amount/maxi(1,total)
+		panel(Rect2(59,v-40,602,81),Color("20395b" if i==0 else "172c4e"),GOLD if i==0 and amount else EDGE,16)
+		sprite("guard",id if id<6 else 6+game.tactics.hero,Vector2(111,v),78)
+		label(data.name,213,v-14,25,CREAM,113)
+		label(str(amount),436,v-14,25,Color(data.color),180)
+		label("%.1f%%"%pct,589,v,25,GOLD if i==0 else BLUE,118)
+		meter(Rect2(163,v+11,358,15),float(amount)/maxi(1,leader),Color(data.color))
+	label("合计伤害  %d     ·     击退  %d     ·     合成  %d"%[total,game.kills,game.merges],360,y+920,24,TEAL,590)
+	label("按实际扣血统计，英雄增益计入受益守卫",360,y+962,21,BLUE,588)
+
+func perks_panel(y: float):
+	var hero = Tactics.HEROES[game.tactics.hero]
+	sprite("guard",6+game.tactics.hero,Vector2(105,y+318),92)
+	label("%s Lv.%d   ·   %s × %d"%[hero.name,game.tactics.level,hero.skill,game.tactics.uses],395,y+295,27,GOLD,474)
+	var name: String = Growth.TALENTS[game.talent-1][0] if game.talent>0 else "未激活"
+	var bonus := "天赋  "+name+"   ·   攻速 × %.2f"%(game.speed_mod*game.tactics.attack_factor())
+	label(bonus,396,y+337,23,TEAL,493)
+	var count: int = game.tactics.earned.size()
+	if count==0:
+		icon(6,360,y+551,151)
+		label("尚未获得赐福",360,y+683,32,CREAM)
+		label("守住关键波次后，选择一项本局强化",360,y+738,24,BLUE,532)
+	else:
+		var spacing := minf(102.0,534.0/count)
+		for idx in range(count):
+			var info = Tactics.CARDS[game.tactics.earned[idx]]
+			var v := y+376+spacing*(idx+.5)
+			panel(Rect2(54,v-spacing*.5+2,612,spacing-4),Color("193153"),Color("345378"),12,1)
+			icon(info[2],92,v,minf(65,spacing-7))
+			label(info[0],202,v,23,GOLD,146)
+			var hint: String = info[1]
+			if game.mission==13 and game.tactics.earned[idx]==2:
+				hint="城防上限 +3，本关禁疗"
+			label(hint,463,v,22,CREAM,368)
+	var footer := "赐福 %d 项   ·   效果持续至本局结束"%count
+	if game.kind==Trials.Kind.VOYAGE and not game.routes.is_empty():
+		var route := PackedStringArray()
+		for id in game.routes:
+			route.append(Voyage.ISLES[id][0])
+		footer = "航线    "+"   >   ".join(route)
+	label(footer,360,y+949,23,TEAL,589)
+
+func lanes_panel(y: float):
+	for i in range(4):
+		var data = C.REACTIONS[i]
+		var v := y+329+i*113
+		panel(Rect2(59,v-53,602,105),Color("192f4f"),EDGE,18)
+		for j in range(2):
+			sprite("guard",data[j+1],Vector2(107+j*89,v),77)
+		label(">",151,v,22,GOLD)
+		label(data[0],332,v-19,28,CREAM,140)
+		label("触发 %d 次"%game.reactions[i],538,v-19,23,TEAL,177)
+		label(data[3],451,v+21,21,BLUE,391)
+	title_rule(y+756,564)
+	for lane in range(3):
+		var x := 163+198*lane
+		label(["左路","中路","右路"][lane],x,y+807,26,BLUE)
+		label("突破 %d"%game.escapes[lane],x,y+862,27,RED if game.escapes[lane] else TEAL,157)
+	label("首领施法打断  %d 次    ·    城防  %d / %d"%[game.interrupted,game.gate,game.max_gate],360,y+944,25,GOLD,570)
