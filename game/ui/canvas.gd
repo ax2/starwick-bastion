@@ -4,6 +4,9 @@ const C = preload("res://core/catalog.gd")
 const FACE = preload("res://fonts/StarwickSC.ttf")
 const SEA = preload("res://art/voyage.png")
 const ISLES = preload("res://art/isles.png")
+const SOLAR = preload("res://art/dawnstars.png")
+const LUNAR = preload("res://art/moonstars.png")
+const COG = preload("res://art/gearstars.png")
 const SKY = preload("res://art/citadel.png")
 const ROAD = preload("res://art/pass.png")
 const FROZEN = preload("res://art/glacier.png")
@@ -130,13 +133,16 @@ func gem(p: Vector2,r: float,c: Color):
 func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 	var key := group+str(idx)
 	if not sprites.has(key):
-		var lines = CUTS[group]
+		var lines = CUTS.isle if group in ["solar","lunar","cog"] else CUTS[group]
 		var cols: int = lines[0].size()-1
 		var col := idx%cols
 		var row := int(idx/float(cols))
 		var x: int = lines[0][col]
 		var y: int = lines[1][row]
 		var rect := Rect2(x,y,lines[0][col+1]-x,lines[1][row+1]-y)
+		if group=="solar":
+			var lefts := [0,549,1022,1536] if row==0 else [0,462,998,1536]
+			rect=Rect2(lefts[col],0 if row==0 else 495,lefts[col+1]-lefts[col],495 if row==0 else 529)
 		if group=="guard" and idx>=6:
 			rect.position.x = [0,434,825][col]
 			rect.size.x = [434,391,429][col]
@@ -144,7 +150,7 @@ func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 			rect.position.x = [0,311,627,924][col]
 			rect.size.x = [311,316,297,330][col]
 		var atlas := AtlasTexture.new()
-		atlas.atlas = {"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
+		atlas.atlas = {"solar":SOLAR,"lunar":LUNAR,"cog":COG,"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
 		atlas.region = rect
 		atlas.filter_clip = true
 		sprites[key] = atlas

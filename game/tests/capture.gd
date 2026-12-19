@@ -194,7 +194,42 @@ func check():
 		app.dispatch("voyage")
 		await save_frame("next_depth")
 	await effects_fixture()
+	await star_fixture()
 	quit()
+
+# Test-only account to exercise all three progression thresholds and portraits.
+func star_fixture():
+	app.home()
+	app.profile.update({"gold":9000,"leaders":[1,1,1],"constellations":[0,0,0,0,0,0,0,0,0]})
+	app.dispatch("heroes")
+	app.dispatch("hero0")
+	app.dispatch("constellation")
+	await save_frame("star_begin")
+	app.dispatch("star_train")
+	app.dispatch("star_train")
+	app.dispatch("star_pick0")
+	app.tip_time=0
+	await save_frame("star_unlock")
+	app.dispatch("back")
+	app.profile.update({"leaders":[30,20,26]})
+	for i in range(3):
+		app.dispatch("hero"+str(i))
+		app.dispatch("constellation")
+		for k in range(3):
+			app.dispatch("star_pick"+str(k*2+(i+k)%2))
+		app.tip_time=0
+		await save_frame("stars"+str(i))
+		app.dispatch("back")
+	app.dispatch("back")
+	app.dispatch("battle")
+	app.game.summons=5
+	app.game.sigils=[1,2,2]
+	await save_frame("twins")
+	app.dispatch("start")
+	app.dispatch("pause")
+	app.dispatch("report")
+	app.dispatch("report_tab1")
+	await save_frame("star_report")
 
 # Controlled render fixture, kept separate from the scenario above.
 func effects_fixture():

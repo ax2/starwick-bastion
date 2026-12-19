@@ -19,6 +19,7 @@ Invoke-StarwickEngine --script res://tests/storage.gd
 Invoke-StarwickEngine --script res://tests/trials.gd
 Invoke-StarwickEngine --script res://tests/checkpoint.gd
 Invoke-StarwickEngine --script res://tests/voyage.gd
+Invoke-StarwickEngine --script res://tests/stars.gd
 $win = Join-Path $build 'Windows'
 New-Item -Path $win -ItemType Directory -Force | Out-Null
 Invoke-StarwickEngine --export-release Windows "$win/StarwickBastion.exe"

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Stars = preload("res://core/constellations.gd")
 const GROUPS = ["leaders","units","research","gear"]
 const SIZES = [3,6,3,6]
 const LIMITS = [30,20,8,5]
@@ -23,9 +24,12 @@ const TALENTS = [
 ]
 
 static func blank() -> Dictionary:
-	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1],"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0}
+	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1],"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0,
+		"constellations":[0,0,0,0,0,0,0,0,0]}
 
 static func slot_limit(key: String) -> int:
+	if key=="constellations":
+		return 2
 	if key=="slots":
 		return GEAR.size()
 	var group := GROUPS.find(key)
@@ -77,6 +81,8 @@ static func equip(save,idx: int) -> String:
 
 static func prepare(b,p: Dictionary):
 	b.tactics.level = p.leaders[b.tactics.hero]
+	var start: int = b.tactics.hero*3
+	b.sigils = p.constellations.slice(start,start+3)
 	b.max_gate += p.research[0]+equipped(p,1)
 	b.gate = b.max_gate
 	b.mana += p.research[1]*3

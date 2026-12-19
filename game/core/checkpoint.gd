@@ -6,7 +6,7 @@ const Game = preload("res://core/battle.gd")
 const INTS = ["kind","start_day","mission","wave","gate","max_gate","mana","summons","merges",
 	"kills","leaks","ordinal","interrupted","talent","depth"]
 const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","pulse_mod","energy_mod"]
-const ARRAYS = ["board","bag","mastery","reactions","blocked","hits_by_kind","escapes","routes"]
+const ARRAYS = ["board","bag","mastery","reactions","blocked","hits_by_kind","escapes","routes","sigils"]
 
 static func capture(g) -> String:
 	if g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
@@ -47,6 +47,8 @@ static func valid(data: Dictionary) -> bool:
 	if data.talent>3 or data.kind>Game.Trials.Kind.VOYAGE or data.mission>=Game.Campaign.LEVELS.size() or data.wave<1 or data.hero>2:
 		return false
 	if data.gate<1 or data.max_gate<data.gate or data.max_gate>128 or data.level<1 or data.level>30:
+		return false
+	if not integers(data.get("sigils"),3,2) or not Game.Stars.valid(data.level,data.sigils):
 		return false
 	if data.depth<1 or data.depth>Game.Trials.Voyage.MAX_DEPTH:
 		return false
@@ -91,6 +93,8 @@ static func restore(raw: String):
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
 	if data is Dictionary and data.get("schema")==1:
+		if not data.has("sigils"):
+			data.sigils=[0,0,0]
 		if not data.has("depth"):
 			data.depth=1
 		if not data.has("routes"):

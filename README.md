@@ -67,11 +67,22 @@ godot --headless --path game --script res://tests/storage.gd
 godot --headless --path game --script res://tests/trials.gd
 godot --headless --path game --script res://tests/checkpoint.gd
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
+godot --headless --path game --script res://tests/stars.gd -- --balance --extended
 godot --headless --path game --script res://tests/simulate.gd -- --campaign
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 ```
 
 模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
+
+## 英雄星盘
+
+选择「英雄 → 星盘与升级」。每位英雄在 3、10、20 级各开放一组专精，每组有两种选择，能在局外免费切换。三位英雄分别保存配法。开启星盘后进入战斗，暂停页的「战况 → 本局强化」可核对已生效的星位。
+
+| 英雄 | 3 级 | 10 级 | 20 级 |
+| --- | --- | --- | --- |
+| 希芙 | 恢复城防或加强对首领的破晓伤害 | 强化前段或近城攻击 | 打断反击或全场破甲 |
+| 露弥 | 延长冻结或增强霜月伤害 | 加强减速或增加对受寒者的伤害 | 联动削血或击退受寒者蓄能 |
+| 菲洛 | 施法补充晶石或加强合成冲击 | 降低后期召唤消耗或提高超载输出 | 随合成叠加攻击或每 6 次召唤获得一个二星 |
 
 ## 星海远征
 

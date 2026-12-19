@@ -47,16 +47,21 @@ func perks_panel(y: float):
 	var name: String = Growth.TALENTS[game.talent-1][0] if game.talent>0 else "未激活"
 	var bonus := "天赋  "+name+"   ·   攻速 × %.2f"%(game.speed_mod*game.tactics.attack_factor())
 	label(bonus,396,y+337,23,TEAL,493)
+	var names := Growth.Stars.labels(game.tactics.hero,game.sigils)
+	if game.sigils!=[0,0,0]:
+		if game.starred(Growth.Stars.DYNAMO):
+			names+=" +%d%%"%roundi(game.dynamo_power()*100)
+		label("星盘   "+names,360,y+378,22,CREAM,566)
 	var count: int = game.tactics.earned.size()
 	if count==0:
 		icon(6,360,y+551,151)
 		label("尚未获得赐福",360,y+683,32,CREAM)
 		label("守住关键波次后，选择一项本局强化",360,y+738,24,BLUE,532)
 	else:
-		var spacing := minf(102.0,534.0/count)
+		var spacing := minf(102.0,503.0/count)
 		for idx in range(count):
 			var info = Tactics.CARDS[game.tactics.earned[idx]]
-			var v := y+376+spacing*(idx+.5)
+			var v := y+406+spacing*(idx+.5)
 			panel(Rect2(54,v-spacing*.5+2,612,spacing-4),Color("193153"),Color("345378"),12,1)
 			icon(info[2],92,v,minf(65,spacing-7))
 			label(info[0],202,v,23,GOLD,146)

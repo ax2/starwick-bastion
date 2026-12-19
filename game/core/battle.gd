@@ -1,5 +1,7 @@
 extends RefCounted
 const Campaign = preload("res://core/campaign.gd")
+const Stars = preload("res://core/constellations.gd")
+var sigils := [0,0,0]
 const Trials = preload("res://core/trials.gd")
 var kind := 0
 var depth := 1
@@ -76,6 +78,9 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0) -> void:
 		board[i] = new_unit([0,1,2,0,0][i])
 	refill()
 
+func starred(id: int) -> bool:
+	return Stars.selected(tactics.hero,sigils,id)
+
 func new_unit(kind: int, star := 1) -> Dictionary:
 	return {"kind":kind,"star":star,"cd":0.0,"kick":0.0,"casts":0}
 
@@ -120,7 +125,14 @@ func start_wave() -> void:
 	emit({"type":"wave","wave":wave})
 
 func price() -> int:
-	return mini(24,10 + int(summons / 3.0))
+	var base := mini(24,10 + int(summons / 3.0))
+	return base-1 if base>=13 and starred(Stars.WRENCH) else base
+
+func dynamo_power() -> float:
+	return minf(.36,merges*.03) if starred(Stars.DYNAMO) else 0.0
+
+func next_star() -> int:
+	return 2 if starred(Stars.TWINS) and summons%6==5 else 1
 
 func can_play() -> bool:
 	return state in ["ready","live"]
@@ -133,8 +145,8 @@ func summon(index := -1) -> bool:
 	if index < 0 or index >= 9 or board[index] != null:
 		return false
 	mana -= price()
+	board[index] = new_unit(bag.pop_front(),next_star())
 	summons += 1
-	board[index] = new_unit(bag.pop_front())
 	if bag.size() < 3:
 		refill()
 	emit({"type":"summon","slot":index,"kind":board[index].kind})
@@ -181,7 +193,7 @@ func move(a: int, b: int) -> bool:
 	emit({"type":"merge","slot":b,"kind":unit.kind,"amount":unit.star})
 	for f in foes:
 		if f.lane == b%3 and f.hp > 0:
-			strike(f,unit.kind,(76.0 if tactics.has(4) else 38.0)*C.RANK_POWER[unit.star]*pulse_mod)
+			strike(f,unit.kind,(76.0 if tactics.has(4) else 38.0)*C.RANK_POWER[unit.star]*pulse_mod*(1.35 if starred(Stars.PISTON) else 1.0))
 	collect_dead()
 	return true
 
@@ -224,6 +236,8 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 		value *= 1.55
 	if f.chill>0 and tactics.has(8):
 		value *= 1.5
+	if f.chill>0 and starred(Stars.LOTUS):
+		value *= 1.10
 	if f.armor > 0:
 		value *= 1.28
 	if f.combo<=0:
@@ -264,6 +278,8 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 func react(f: Dictionary, combo: int) -> void:
 	reactions[combo] += 1
 	f.combo = 0.55
+	if starred(Stars.SHARDS):
+		damage(f,f.full*(.015 if f.kind>=6 else .05),6)
 	emit({"type":"reaction","combo":combo,"p":f.p,"lane":f.lane,"kind":C.REACTIONS[combo][2]})
 
 func stop_cast() -> void:
@@ -274,6 +290,8 @@ func stop_cast() -> void:
 	for f in foes:
 		if f.kind>=6:
 			f.stun = 1.2
+			if starred(Stars.COUNTER):
+				damage(f,f.full*.08,6)
 
 func boss_action(f: Dictionary) -> void:
 	# Telegraph twice, at 78% and 36%. A merge on the marked lane breaks the cast.
@@ -343,6 +361,13 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	if elite and k==0 and target.hp<target.full*.30:
 		power *= 1.5
 	power *= (1+(mastery[k]-1)*.025)*power_mod
+	if (target.p<400 and starred(Stars.VANGUARD)):
+		power *= 1.14
+	elif target.p>=660 and starred(Stars.LAST_STAND):
+		power *= 1.32
+	power *= 1.0+dynamo_power()
+	if tactics.buff>0 and starred(Stars.OVERDRIVE):
+		power *= 1.13
 	if index<3 and talent==1:
 		power *= 1.18
 	emit({"type":"shot","slot":index,"kind":k,"star":unit.star,"lane":target.lane,"p":target.p})
@@ -380,6 +405,8 @@ func collect_dead() -> void:
 				boss_type = -1
 			kills += 1
 			tactics.add_energy(1.55*energy_mod)
+			if f.chill>0 and starred(Stars.MOONLIGHT):
+				tactics.add_energy(5.0)
 			mana += int(tactics.has(5))
 			mana += 3 if f.kind < 3 else 5
 			emit({"type":"kill","lane":f.lane,"p":f.p,"kind":f.kind})
@@ -416,7 +443,10 @@ func advance_enemy(f: Dictionary) -> void:
 				if ally.hp > 0 and ally.venom <= 0 and absf(ally.p-f.p)<260:
 					ally.hp = minf(ally.full,ally.hp+22*rate)
 					emit({"type":"heal","lane":ally.lane,"p":ally.p})
-	f.p += f.speed*DT*(0.51 if f.chill>0 else 1.0)
+	var pace := 1.0
+	if f.chill>0:
+		pace=.40 if starred(Stars.WINDBITE) else .51
+	f.p += f.speed*DT*pace
 
 func finish_wave() -> void:
 	if total>0 and wave >= total:
@@ -464,15 +494,22 @@ func skill() -> bool:
 	emit({"type":"hero","hero":hero})
 	match hero:
 		0:
+			if starred(Stars.DAWNLIGHT) and mission!=13:
+				gate = mini(max_gate,gate+1)
 			for enemy in foes:
-				damage(enemy,(285 if enemy.kind>=6 else 80)*rate*mult,6)
+				var boss: bool = enemy.kind>=6
+				var multiplier := 1.35 if boss and starred(Stars.JUDGMENT) else 1.0
+				damage(enemy,(285 if boss else 80)*rate*mult*multiplier,6)
+				if starred(Stars.SUNMARK):
+					enemy.armor=maxf(enemy.armor,3.5)
 		1:
+			var seconds := 4.0 if starred(Stars.WINTER) else 3.0
 			for enemy in foes:
-				enemy.stun = 1.5 if enemy.kind>=6 else 3.0
+				enemy.stun = seconds*.5 if enemy.kind>=6 else seconds
 				enemy.chill = enemy.stun+2.4
-				damage(enemy,41*rate*mult,6)
+				damage(enemy,41*rate*mult*(1.65 if starred(Stars.TIDE) else 1.0),6)
 		2:
-			mana += 12
+			mana += 22 if starred(Stars.STOCKPILE) else 12
 			tactics.buff = 6.0*minf(mult,1.5)
 			mana += int((tactics.level-1)/3.0)
 	collect_dead()

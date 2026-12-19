@@ -385,6 +385,8 @@ func commands():
 	label(str(game.mana),128,y+107,35,TEAL,84)
 	button("summon",Rect2(185,y+62,282,94),"       召唤   %d"%game.price(),"gold" if game.mana>=game.price() else "off",31)
 	sprite("guard",game.bag[0],Vector2(232,y+104),67)
+	if game.next_star()==2:
+		label("二星",232,y+131,20,TEAL,73,4)
 	if selected>=0 and game.board[selected]!=null:
 		button("sell",Rect2(471,board_y-111,209,80),"回收 +%s"%game.refund(selected),"red",25)
 	if game.state=="ready":

@@ -3,7 +3,7 @@ const Map = preload("res://core/campaign.gd")
 const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
-const VERSION = 1
+const VERSION = 2
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
 var p: Dictionary
@@ -48,7 +48,7 @@ func number(x) -> bool:
 	return (x is int or x is float) and is_finite(float(x)) and x>=0 and x<=5_000_000_000 and float(x)==floorf(float(x))
 
 func validate(src) -> Dictionary:
-	if not src is Dictionary or src.get("version")!=VERSION or not src.has_all(["gold","stars","xp","stage","hero"]):
+	if not src is Dictionary or (src.get("version")!=1 and src.get("version")!=VERSION) or not src.has_all(["gold","stars","xp","stage","hero"]):
 		return {}
 	var data := fresh()
 	for key in data:
@@ -83,6 +83,10 @@ func validate(src) -> Dictionary:
 			if not number(val):
 				return {}
 			data[key] = int(val)
+	data.version=VERSION
+	for h in range(3):
+		if not Growth.Stars.valid(data.leaders[h],data.constellations.slice(h*3,h*3+3)):
+			return {}
 	if data.equipped>3 or (data.equipped>0 and data.items[data.equipped-1]<=0):
 		return {}
 	if data.voyage_clear>Trials.Voyage.MAX_DEPTH or data.voyage_waves>9 or data.charted>=64:

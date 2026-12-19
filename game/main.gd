@@ -1,4 +1,4 @@
-extends "res://ui/report_view.gd"
+extends "res://ui/star_view.gd"
 
 const Book = preload("res://core/checkpoint.gd")
 var pending
@@ -230,6 +230,9 @@ func draw_panel():
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
 		return
+	if modal=="constellation":
+		star_menu(cy,hero)
+		return
 	if modal=="report":
 		report_menu(cy)
 		return
@@ -391,7 +394,12 @@ func hero_menu(cy: float):
 		label(data.passive,433,at-12,22,BLUE,394)
 		label(data.skill,433,at+24,22,GOLD,384)
 		label(data.active,433,at+61,22,CREAM,391)
-	button("auto",Rect2(67,y+848,586,77),"自动施放    "+("已开启" if auto_skill else "已关闭"),"mint" if auto_skill else "blue",27)
+	button("auto",Rect2(67,y+848,282,77),"自动技能   "+("开" if auto_skill else "关"),"mint" if auto_skill else "blue",25)
+	button("constellation",Rect2(368,y+848,285,77),"星盘与升级","gold",25,2)
+	for orbit in range(3):
+		if profile.p.leaders[hero]>=Stars.LEVELS[orbit] and profile.p.constellations[3*hero+orbit]==0:
+			mark(Vector2(640,y+850),18,TEAL)
+			break
 	button("back",Rect2(70,y+934,580,76),"返回主城","gold",28)
 
 func draft_menu(cy: float):
@@ -545,6 +553,7 @@ func dispatch(key: String):
 			quote={}
 			open_info("market")
 		"hero_open": open_info("heroes")
+		"constellation": open_info("constellation")
 		"report":
 			report_page=0
 			open_info("report")
@@ -571,7 +580,9 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if key.begins_with("report_tab") and modal=="report":
+			if modal=="constellation":
+				star_action(key,hero)
+			elif key.begins_with("report_tab") and modal=="report":
 				report_page=int(key.right(1))
 			elif key.begins_with("scout") and modal=="voyage":
 				scout=int(key.right(1))
