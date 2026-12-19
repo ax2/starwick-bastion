@@ -1,4 +1,4 @@
-extends "res://ui/trial_view.gd"
+extends "res://ui/voyage_view.gd"
 
 const Book = preload("res://core/checkpoint.gd")
 var pending
@@ -64,6 +64,7 @@ func resume_saved():
 		return
 	mode = "battle"
 	trial = pending.kind
+	expedition_depth = pending.depth
 	game = pending
 	pending = null
 	selected=-1
@@ -135,10 +136,10 @@ func _process(delta):
 				if game.wave!=old_wave:
 					checkpoint()
 				accum -= Game.DT
-			if game.state=="draft":
+			if game.state in ["draft","route"]:
 				cancel_pointer()
 				selected = -1
-				modal = "draft"
+				modal = game.state
 			if game.state in ["lost","won"]:
 				done()
 		process_effects(delta)
@@ -198,8 +199,10 @@ func draw_home():
 	label(Tactics.HEROES[hero].name+"  Lv.%d"%profile.p.leaders[hero],hero_pos.x,hero_pos.y+73,24,CREAM,192,6)
 	if profile.p.stock[0]==0:
 		mark(Vector2(549,h-120),15,GOLD)
+	button("voyage",Rect2(441,y-160,207,86),"       远征","dark",30)
+	sprite("isle",4,Vector2(490,y-130+4*sin(t*1.8)),99)
 	if profile.p.equipped:
-		icon(Market.RATIONS[profile.p.equipped-1][2],615,h-416,86)
+		icon(Market.RATIONS[profile.p.equipped-1][2],345,h-416,86)
 
 func draw_panel():
 	var cy := h*.5
@@ -226,6 +229,12 @@ func draw_panel():
 		label("从本波起点继续，保留阵容与赐福",360,cy+131,24,BLUE,527)
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
+		return
+	if modal=="voyage":
+		voyage_menu()
+		return
+	if modal=="route":
+		route_menu(cy)
 		return
 	if modal=="trials":
 		trials_menu(cy)
@@ -316,7 +325,9 @@ func draw_panel():
 			button("home",Rect2(78,y+593,179,88),"主城","blue",27)
 			button("battle",Rect2(267,y+593,179,88),"再战","blue",27)
 			var go: bool = result_stars>0 and current_stage%5<4 and reward.saved
-			if trial:
+			if trial==Trials.Kind.VOYAGE:
+				button("voyage",Rect2(456,y+593,183,88),"远征","gold",27)
+			elif trial:
 				button("trials",Rect2(456,y+593,183,88),"试炼","gold",27)
 			else:
 				button("forward" if go else "map",Rect2(456,y+593,183,88),"下一关" if go else "战役","gold",27)
@@ -489,6 +500,23 @@ func dispatch(key: String):
 				home()
 			else:
 				open_info("confirm_exit")
+		"voyage":
+			if modal=="outcome":
+				home()
+			scout=0
+			expedition_depth = Voyage.highest(profile.p)
+			open_info("voyage")
+		"lower_depth": expedition_depth=maxi(1,expedition_depth-1)
+		"raise_depth":
+			if expedition_depth>=Voyage.highest(profile.p):
+				var limit := "已达最高航阶" if expedition_depth==Voyage.MAX_DEPTH else "先通关当前最高阶，再解锁下一阶"
+				notify_player(limit,h-482)
+			else:
+				expedition_depth+=1
+		"trial4":
+			if modal=="voyage" and expedition_depth<=Voyage.highest(profile.p):
+				trial=Trials.Kind.VOYAGE
+				new_battle()
 		"trials":
 			if modal=="outcome":
 				home()
@@ -532,7 +560,14 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if key.begins_with("trial") and modal=="trials":
+			if key.begins_with("scout") and modal=="voyage":
+				scout=int(key.right(1))
+			elif key.begins_with("isle") and modal=="route":
+				if Voyage.visit(game,int(key.right(1))):
+					checkpoint()
+					modal=""
+					audio.play("skill")
+			elif key.begins_with("trial") and modal=="trials":
 				trial = int(key.right(1))
 				new_battle()
 			elif modal=="market":
@@ -581,7 +616,7 @@ func go_back():
 	hot.clear()
 	queue_redraw()
 	cancel_pointer()
-	if modal in ["draft","restore"]:
+	if modal in ["route","draft","restore"]:
 		return
 	if modal=="market" and not quote.is_empty():
 		quote = {}

@@ -1,5 +1,7 @@
 extends "res://ui/market_view.gd"
 const Trials = preload("res://core/trials.gd")
+const Voyage = Trials.Voyage
+var expedition_depth := 1
 var trial := 0
 
 func trials_menu(cy: float):
@@ -17,12 +19,12 @@ func trials_menu(cy: float):
 		[record,data[0]+"  ·  "+data[1],"固定种子与英雄，不带入养成和补给。"]
 	]
 	for j in range(3):
-		var v := y+285+j*251
-		var r := Rect2(58,v-120,604,233)
+		var v := y+249+j*224
+		var r := Rect2(58,v-103,604,207)
 		interactive("trial"+str(j+1),r)
 		var color := Color(["79e9ff","ff9c88","f7ce79"][j])
 		panel(r,Color("274372") if pressed=="trial"+str(j+1) else Color("172d50"),color,22,2)
-		var draw_r := Rect2(72,v-105,127,198)
+		var draw_r := Rect2(72,v-93,127,181)
 		draw_texture_rect([ROAD,LAVA,FROZEN][j],draw_r,false,Color("93a7cc"))
 		glow(draw_r.get_center(),77,Color(color,.75))
 		if j==2:
@@ -34,6 +36,7 @@ func trials_menu(cy: float):
 		label(details[j][1],425,v-21,24,CREAM,423)
 		label(details[j][2],425,v+19,22,BLUE,424)
 		label("准备迎战   >",424,v+73,24,color)
+	button("voyage",Rect2(58,y+817,604,82),"星海远征    ·    最高 %d 阶"%profile.p.voyage_clear,"mint",28,15)
 	label("每日轮换剩余   "+Market.countdown(utc),360,y+925,22,TEAL)
 	button("back",Rect2(75,y+961,570,75),"返回主城","blue",28)
 
@@ -48,7 +51,7 @@ func create_run(seed_value: int,place: int,step: int,selected_hero: int,automati
 		seed_value=day*479+19
 		place=day%3
 	var run := Game.new(seed_value,place,selected_hero,step)
-	Trials.setup(run,trial,day)
+	Trials.setup(run,trial,day,expedition_depth)
 	if trial!=Trials.Kind.DAILY:
 		Growth.prepare(run,profile.p)
 	run.tactics.automatic = automatic

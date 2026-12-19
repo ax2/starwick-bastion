@@ -85,6 +85,8 @@ func validate(src) -> Dictionary:
 			data[key] = int(val)
 	if data.equipped>3 or (data.equipped>0 and data.items[data.equipped-1]<=0):
 		return {}
+	if data.voyage_clear>Trials.Voyage.MAX_DEPTH or data.voyage_waves>9 or data.charted>=64:
+		return {}
 	if data.quality>2 or data.talent>3 or data.hero>2 or not Map.room(data.stage,data.stars):
 		return {}
 	for slot in data.slots:
@@ -146,6 +148,8 @@ func settle(battle) -> Dictionary:
 	var is_first: bool = victory and next.stars[id]==0
 	var summary := ""
 	var bonus := 0
+	if battle.kind==Trials.Kind.VOYAGE and battle.depth>Trials.Voyage.highest(p):
+		return {"saved":false,"gold":0,"xp":0,"first":false}
 	if battle.kind!=Trials.Kind.STORY:
 		var record := Trials.record(next,battle)
 		summary = record.summary

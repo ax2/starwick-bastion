@@ -46,6 +46,8 @@ func _init():
 	b.start()
 	var data = Book.capture(b)
 	var broken = bytes_to_var(Marshalls.base64_to_raw(data))
+	broken.erase("depth")
+	broken.erase("routes")
 	broken.erase("escapes")
 	broken.erase("hits_by_kind")
 	var old_save = Book.restore(Marshalls.raw_to_base64(var_to_bytes(broken)))

@@ -37,6 +37,7 @@ godot --path game
 | 入口 | 玩法 |
 | --- | --- |
 | 战役 | 云岸星桥、霜月冰峡、熔谷龙巢各 5 关，共 45 星。每章的首关都能直接尝试。 |
+| 星海远征 | 三个战区共九波，沿途从六座浮岛中选择航线，承担两波风险以获得补给、强化或宝藏。击破三位首领可解锁下一阶，最高 20 阶。 |
 | 试炼 · 无尽长夜 | 每 5 波更换战区与首领。完成至少一波后可以在暂停界面主动撤离结算。 |
 | 试炼 · 首领连战 | 连续击破三名首领。首领突破即失败，通关记录最快时间。 |
 | 试炼 · 每日挑战 | 按 UTC 日期固定种子、英雄和规则，局外养成与补给不生效。 |
@@ -63,11 +64,31 @@ godot --headless --path game --script res://tests/controls.gd
 godot --headless --path game --script res://tests/storage.gd
 godot --headless --path game --script res://tests/trials.gd
 godot --headless --path game --script res://tests/checkpoint.gd
+godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/simulate.gd -- --campaign
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 ```
 
 模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
+
+## 星海远征
+
+<p>
+  <img src="docs/voyage.png" width="31%" alt="星海远征航图">
+  <img src="docs/route.png" width="31%" alt="选择航线与战斗威胁">
+  <img src="docs/skill.png" width="31%" alt="英雄希芙施放破晓">
+</p>
+
+每个战区的第一波结束后选择航线，第二波结束后选择本局赐福，第三波必须拦下首领。阵容和城防连续保留九波。航图中的三座城可以点按，提前查看首领和配队建议。
+
+| 航线 | 收益 | 下两波威胁 |
+| --- | --- | --- |
+| 翡翠泉 | 城防上限增加 2，修复 5 点 | 每波增援 3 只疾狼 |
+| 星银矿 | 获得 36 晶石 | 每波增援 2 名铁卫 |
+| 月轮塔 | 能量补满，本局击杀蓄能增加 35% | 每波增援 2 名骨医 |
+| 熔心炉 | 本局守卫攻击伤害增加 16% | 敌军生命提高 25% |
+| 风暴哨 | 本局守卫攻速提高 18% | 敌军速度提高 20% |
+| 宝藏湾 | 击破本区首领奖励 100 额外金币 | 每波增援铁卫、夜翼、骨医和冰像 |
 
 ## 参与开发
 

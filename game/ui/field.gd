@@ -48,7 +48,7 @@ func process_effects(delta: float):
 		match e.type:
 			"wave":
 				intro = 1.35
-				if game.wave%5==0 or game.kind==2:
+				if game.boss_wave():
 					audio.play("alarm")
 			"summon":
 				audio.play("deploy")
@@ -360,6 +360,10 @@ func commands():
 		var u = game.board[selected]
 		var data = C.GUARDS[u.kind]
 		label("%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint],360,y+32,24,Color(data.color),655)
+	elif game.kind==Game.Trials.Kind.VOYAGE and game.state=="live":
+		var stop := Game.Trials.Voyage.active(game)
+		var info: String = Game.Trials.Voyage.ISLES[stop][0]+"    ·    "+Game.Trials.Voyage.ISLES[stop][2] if stop>=0 else "守住本波后选择航线"
+		label("远征 %d 阶    ·    "%game.depth+info,360,y+32,23,TEAL,662)
 	elif first_lesson and game.state=="ready" and game.merges>0:
 		label("再点空格召唤，准备好后点击迎战",360,y+31,24,GOLD,663)
 	elif game.merges==0:
@@ -468,7 +472,7 @@ func draw_field():
 		draw_forecast()
 		onboarding()
 	elif intro>0:
-		var boss: bool = game.wave%5==0 or game.kind==2
+		var boss: bool = game.boss_wave()
 		var msg := "首领来袭" if boss else "第 %d 波"%game.wave
 		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)
 		label(msg,360,board_y*.48+35,31,RED if boss else GOLD)
@@ -481,7 +485,9 @@ func draw_forecast():
 	var def = C.REGIONS[game.region]
 	if game.kind!=0:
 		var headline: String = Game.Trials.NAMES[game.kind]
-		var desc: String = ["","每 5 波切换战区，暂停可撤离","连续击退三位首领，突破即失败",Game.Trials.DAILY_RULES[game.start_day%4][1]][game.kind]
+		var desc: String = ["","每 5 波切换战区，暂停可撤离","连续击退三位首领，突破即失败",Game.Trials.DAILY_RULES[game.start_day%4][1],"守住九波，首领突破即失败"][game.kind]
+		if game.kind==Game.Trials.Kind.VOYAGE:
+			headline += "    第 %d 阶"%game.depth
 		panel(Rect2(66,y-169,588,362),Color("0d203ef5"),GOLD,32,3)
 		label(headline,360,y-116,39,GOLD)
 		sprite("guard",game.tactics.hero+6,Vector2(193,y+7),113)

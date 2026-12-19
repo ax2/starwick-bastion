@@ -29,6 +29,11 @@ func check():
 	app.audio.music_on = false
 	app.audio.score("dawn")
 	await save_frame("home")
+	app.dispatch("voyage")
+	await save_frame("voyage")
+	app.dispatch("scout2")
+	await save_frame("scout")
+	app.dispatch("back")
 	app.dispatch("settings")
 	await save_frame("settings")
 	app.dispatch("credits")
@@ -152,4 +157,29 @@ func check():
 			app.dispatch("retire")
 			await save_frame("retreat")
 			break
+	app.home()
+	app.ui_seed=15
+	app.dispatch("voyage")
+	app.dispatch("trial4")
+	app.game.tactics.automatic=true
+	await save_frame("vready")
+	app.dispatch("start")
+	for frame in range(10000):
+		if app.modal=="route":
+			await save_frame("route"+str(app.game.wave))
+			app.dispatch("isle0" if app.game.wave==4 else "isle1")
+		if app.modal=="draft":
+			app.dispatch("card0")
+		if frame%35==0:
+			Bot.act(app.game)
+		app._process(1.0/30.0)
+		if app.modal=="outcome":
+			await save_frame("voyage_end")
+			print("Voyage win ",app.profile.p.voyage_clear," stars ",app.profile.stars()," route ",app.game.routes)
+			break
+	if app.modal!="outcome" or app.profile.p.voyage_clear!=1:
+		push_error("The fixed voyage failed to reach the final boss")
+	else:
+		app.dispatch("voyage")
+		await save_frame("next_depth")
 	quit()

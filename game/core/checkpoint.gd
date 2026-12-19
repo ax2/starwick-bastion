@@ -4,9 +4,9 @@ extends RefCounted
 # scene nodes, credentials, file paths and saved-profile objects are never serialized.
 const Game = preload("res://core/battle.gd")
 const INTS = ["kind","start_day","mission","wave","gate","max_gate","mana","summons","merges",
-	"kills","leaks","ordinal","interrupted","talent"]
+	"kills","leaks","ordinal","interrupted","talent","depth"]
 const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","pulse_mod","energy_mod"]
-const ARRAYS = ["board","bag","mastery","reactions","blocked","hits_by_kind","escapes"]
+const ARRAYS = ["board","bag","mastery","reactions","blocked","hits_by_kind","escapes","routes"]
 
 static func capture(g) -> String:
 	if g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
@@ -44,11 +44,19 @@ static func valid(data: Dictionary) -> bool:
 	for key in FLOATS+["energy","buff"]:
 		if not data.get(key) is float or not is_finite(data[key]) or data[key]<0 or data[key]>1e9:
 			return false
-	if data.talent>3 or data.kind>3 or data.mission>=Game.Campaign.LEVELS.size() or data.wave<1 or data.hero>2:
+	if data.talent>3 or data.kind>Game.Trials.Kind.VOYAGE or data.mission>=Game.Campaign.LEVELS.size() or data.wave<1 or data.hero>2:
 		return false
 	if data.gate<1 or data.max_gate<data.gate or data.max_gate>128 or data.level<1 or data.level>30:
 		return false
-	if data.kind!=1 and data.wave>(3 if data.kind==2 else 5):
+	if data.depth<1 or data.depth>Game.Trials.Voyage.MAX_DEPTH:
+		return false
+	if data.kind==Game.Trials.Kind.VOYAGE:
+		if data.wave>9 or data.mission!=0 or not integers(data.get("routes"),int((data.wave+1)/3.0),5):
+			return false
+		for stop in data.routes:
+			if data.routes.count(stop)>1:
+				return false
+	elif data.get("routes")!=[] or (data.kind!=1 and data.wave>(3 if data.kind==2 else 5)):
 		return false
 	if not integers(data.get("mastery"),6,20,1) or not integers(data.get("reactions"),4,1_000_000_000):
 		return false
@@ -83,6 +91,10 @@ static func restore(raw: String):
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
 	if data is Dictionary and data.get("schema")==1:
+		if not data.has("depth"):
+			data.depth=1
+		if not data.has("routes"):
+			data.routes=[]
 		if not data.has("hits_by_kind"):
 			data.hits_by_kind = [0,0,0,0,0,0,0]
 		if not data.has("escapes"):
@@ -90,7 +102,7 @@ static func restore(raw: String):
 	if not data is Dictionary or not valid(data):
 		return null
 	var g := Game.new(1,Game.Campaign.region(data.mission),data.hero,data.mission%5)
-	Game.Trials.setup(g,data.kind,data.start_day)
+	Game.Trials.setup(g,data.kind,data.start_day,data.depth)
 	for key in INTS+FLOATS+ARRAYS:
 		g.set(key,data[key])
 	g.tactics.level = data.level

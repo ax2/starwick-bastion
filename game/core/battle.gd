@@ -2,6 +2,9 @@ extends RefCounted
 const Campaign = preload("res://core/campaign.gd")
 const Trials = preload("res://core/trials.gd")
 var kind := 0
+var depth := 1
+var routes := []
+var choices := []
 var start_day := 0
 var mission := 0
 var contract: Array
@@ -94,6 +97,9 @@ func start() -> void:
 		return
 	state = "live"
 	start_wave()
+
+func boss_wave() -> bool:
+	return wave%3==0 if kind==Trials.Kind.VOYAGE else (wave%5==0 or kind==Trials.Kind.RUSH)
 
 func start_wave() -> void:
 	var config = C.REGIONS[region]
@@ -192,6 +198,8 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5}
 	if self.kind==Trials.Kind.DAILY and start_day%4==0:
 		f.speed *= 1.25
+	if self.kind==Trials.Kind.VOYAGE and Trials.Voyage.active(self)==4:
+		f.speed *= 1.20
 	if self.kind==Trials.Kind.ENDLESS:
 		f.speed *= 1.0+minf(.65,wave*.013)
 	foes.append(f)
@@ -412,7 +420,11 @@ func finish_wave() -> void:
 	if total>0 and wave >= total:
 		state = "won"
 		return
-	if wave%2==0 or kind==Trials.Kind.RUSH:
+	if kind==Trials.Kind.VOYAGE and wave%3==1:
+		Trials.Voyage.offer(self)
+		return
+	var grant: bool = wave%3==2 if kind==Trials.Kind.VOYAGE else wave%2==0
+	if grant or kind==Trials.Kind.RUSH:
 		tactics.offer()
 		if not tactics.offered.is_empty():
 			state = "draft"
@@ -518,7 +530,7 @@ func tick() -> void:
 			if f.kind>=6:
 				cast_lane = -1
 				boss_type = -1
-				if kind==Trials.Kind.RUSH:
+				if kind in [Trials.Kind.RUSH,Trials.Kind.VOYAGE]:
 					gate = 0
 			escapes[f.lane] += 1
 			leaks += 1

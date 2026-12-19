@@ -1,7 +1,8 @@
 extends RefCounted
 const C = preload("res://core/catalog.gd")
-enum Kind { STORY, ENDLESS, RUSH, DAILY }
-const NAMES = ["战役","无尽长夜","首领连战","每日挑战"]
+const Voyage = preload("res://core/voyage.gd")
+enum Kind { STORY, ENDLESS, RUSH, DAILY, VOYAGE }
+const NAMES = ["战役","无尽长夜","首领连战","每日挑战","星海远征"]
 const DAILY_RULES = [
 	["风暴天","敌军速度 +25%，我方攻击速度 +20%"],
 	["寒月夜","敌军额外冰像，所有寒霜持续翻倍"],
@@ -10,12 +11,15 @@ const DAILY_RULES = [
 ]
 
 static func defaults() -> Dictionary:
-	return {"rush_ms":0,"daily_day":0,"daily_score":0,"rush_wins":0}
+	return {"rush_ms":0,"daily_day":0,"daily_score":0,"rush_wins":0,
+		"voyage_clear":0,"voyage_waves":0,"voyage_wins":0,"charted":0}
 
-static func setup(b,kind: int,day: int):
+static func setup(b,kind: int,day: int,depth:=1):
 	b.kind = kind
 	b.start_day = day
 	match kind:
+		Kind.VOYAGE:
+			Voyage.assign(b,depth)
 		Kind.ENDLESS:
 			b.total = 0
 			b.mana += 14
@@ -34,6 +38,8 @@ static func setup(b,kind: int,day: int):
 static func tune(b):
 	var w: int = b.wave
 	match b.kind:
+		Kind.VOYAGE:
+			Voyage.tune(b)
 		Kind.ENDLESS:
 			var chapter := int((w-1)/5.0)
 			b.region = chapter%3
@@ -65,6 +71,8 @@ static func record(next: Dictionary,b) -> Dictionary:
 	var summary := ""
 	var bonus := 0
 	match b.kind:
+		Kind.VOYAGE:
+			return Voyage.receipt(next,b)
 		Kind.ENDLESS:
 			var cleared: int = maxi(0,b.wave-1)
 			var old: int = next.best

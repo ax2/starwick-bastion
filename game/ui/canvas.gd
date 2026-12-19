@@ -2,6 +2,8 @@ extends Node2D
 
 const C = preload("res://core/catalog.gd")
 const FACE = preload("res://fonts/StarwickSC.ttf")
+const SEA = preload("res://art/voyage.png")
+const ISLES = preload("res://art/isles.png")
 const SKY = preload("res://art/citadel.png")
 const ROAD = preload("res://art/pass.png")
 const FROZEN = preload("res://art/glacier.png")
@@ -20,6 +22,7 @@ const TEAL = Color("82f8e0")
 const RED = Color("ff9790")
 const EDGE = Color("50658c")
 const CUTS = {
+	"isle":[[0,512,1024,1536],[0,512,1024]],
 	"portrait":[[0,724,1448,2172],[0,724]],
 	"elite":[[0,502,1024,1536],[0,512,1024]],
 	"guard":[[0,410,836,1254],[0,410,811,1254]],
@@ -141,7 +144,7 @@ func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 			rect.position.x = [0,311,627,924][col]
 			rect.size.x = [311,316,297,330][col]
 		var atlas := AtlasTexture.new()
-		atlas.atlas = {"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
+		atlas.atlas = {"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
 		atlas.region = rect
 		atlas.filter_clip = true
 		sprites[key] = atlas
