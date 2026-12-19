@@ -1,6 +1,8 @@
 extends RefCounted
 const Campaign = preload("res://core/campaign.gd")
 const Stars = preload("res://core/constellations.gd")
+const Pacts = preload("res://core/oaths.gd")
+var oaths := 0
 var sigils := [0,0,0]
 const Trials = preload("res://core/trials.gd")
 var kind := 0
@@ -126,10 +128,13 @@ func start_wave() -> void:
 	rest = 0
 	rate = (1.0 + 0.27 * (wave-1)) * config.hp*contract[2]
 	Trials.tune(self)
+	Pacts.setup_wave(self)
 	emit({"type":"wave","wave":wave})
 
 func price() -> int:
 	var base := mini(24,10 + int(summons / 3.0))
+	if oaths & Pacts.SCARCITY:
+		base+=3
 	return base-1 if base>=13 and starred(Stars.WRENCH) else base
 
 func dynamo_power() -> float:
@@ -378,7 +383,10 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	unit.casts += 1
 	var elite: bool = unit.star>=3
 	var power: float = def.damage*C.RANK_POWER[unit.star]
-	power *= tactics.attack_power(unit.star,index%3!=target.lane and unit.star<CAP)
+	var support: bool=index%3!=target.lane and unit.star<CAP
+	power *= tactics.attack_power(unit.star,support)
+	if support and oaths & Pacts.LONELY:
+		power*=.5
 	if elite and k==0 and target.hp<target.full*.30:
 		power *= 1.5
 	power *= (1+(mastery[k]-1)*.025)*power_mod
@@ -611,7 +619,9 @@ func tick() -> void:
 			var lane := (cluster_lane+spawned)%3
 			if C.boss(k):
 				lane = 1
-			spawn(k,lane)
+			var incoming:=spawn(k,lane)
+			if oaths & Pacts.PLATE and spawned%3==1 and not C.boss(k):
+				incoming.shell=2
 			spawned += 1
 			spawn_cd = maxf(1.22,2.54-0.18*wave) if spawned%3==0 else 0.24
 	for lane in range(3):
@@ -636,7 +646,7 @@ func tick() -> void:
 			if focus_id==f.id:
 				focus_id = -1
 			var before := gate
-			gate = maxi(0,gate-C.FOES[f.kind].hit)
+			gate = maxi(0,gate-C.FOES[f.kind].hit-int((oaths & Pacts.RUIN)!=0))
 			if C.boss(f.kind):
 				cast_lane = -1
 				boss_type = -1

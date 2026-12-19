@@ -37,6 +37,7 @@ godot --path game
 | 入口 | 玩法 |
 | --- | --- |
 | 战役 | 云岸星桥、霜月冰峡、熔谷龙巢、曜沙古城各 5 关，共 60 星。每章的首关都能直接尝试。 |
+| 星火誓约 | 已通关的每一关都能叠加 1 至 3 条规则，共 41 种组合。记录每关的最高重数，累计 60 枚印记。 |
 | 星海远征 | 三个战区共九波，沿途从六座浮岛中选择航线，承担两波风险以获得补给、强化或宝藏。击破三位首领可解锁下一阶，最高 20 阶。 |
 | 试炼 · 无尽长夜 | 每 5 波更换战区与首领。完成至少一波后可以在暂停界面主动撤离结算。 |
 | 试炼 · 首领连战 | 连续击破三名首领。首领突破即失败，通关记录最快时间。 |
@@ -69,6 +70,7 @@ godot --headless --path game --script res://tests/storage.gd
 godot --headless --path game --script res://tests/trials.gd
 godot --headless --path game --script res://tests/checkpoint.gd
 godot --headless --path game --script res://tests/defense.gd
+godot --headless --path game --script res://tests/oaths.gd -- --simulate
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/stars.gd -- --balance --extended
 godot --headless --path game --script res://tests/sunspire.gd -- --simulate
@@ -97,6 +99,25 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 | 夜鸦 | 给目标施加 2.4 秒紫色标记，守卫后续直接命中伤害提高 18% | 易伤提高到 28% |
 
 旧存档自动保留训练等级、战役星数和续战时的英雄伤害。新守卫从 1 级开始，全部可免费编队。初始阵容可以在「编队 → 恢复默认 → 保存阵容」找回。
+
+## 星火誓约
+
+<p>
+  <img src="docs/oaths.png" width="31%" alt="誓约选择">
+  <img src="docs/sealed.png" width="31%" alt="封锁一列与双层甲壳">
+  <img src="docs/tribute.png" width="31%" alt="取得三枚印记">
+</p>
+
+通关任意一关后，点主城的「誓约」。也可以在「战役」底部打开。切换到已通关的关卡，选 1 至 3 条规则，一重、二重、三重分别让敌人生命变为普通战役的 1.18、1.48、1.85 倍。每关最高 3 枚印记，首次挑战三重可直接拿满。只按新纪录补发印记及额外金币，普通战役的星级单独保存。
+
+| 规则 | 挑战 | 对策 |
+| --- | --- | --- |
+| 铁甲 | 每组三名敌人中第二名获得两层甲壳 | 用铜锤直接击碎 |
+| 暗锁 | 每波开始轮流封锁一列 6 秒 | 在该列合成即可提前解封 |
+| 断援 | 五星前跨列支援伤害再减半 | 均衡安排各列火力 |
+| 贫矿 | 每次召唤多消耗 3 晶石 | 选菲洛或带上星矿补给 |
+| 暮蚀 | 战斗蓄能减少 40% | 开局能量加成仍完整生效 |
+| 危城 | 每个突破者多扣 1 点城防 | 以寒霜和快速射击拦截冲锋 |
 
 ## 曜沙古城
 

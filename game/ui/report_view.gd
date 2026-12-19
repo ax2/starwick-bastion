@@ -8,6 +8,8 @@ func report_menu(cy: float):
 	panel(Rect2(26,y,668,1110),NIGHT,GOLD,34,3)
 	label("战 场 详 情",360,y+60,41,GOLD)
 	var name: String = game.contract[0] if game.kind==0 else Trials.NAMES[game.kind]
+	if game.oaths:
+		name+="  ·  %d 重誓约"%Game.Pacts.tier(game.oaths)
 	if game.kind==Trials.Kind.VOYAGE:
 		name+=" %d 阶"%game.depth
 	label("%s    ·    第 %d 波    ·    %d 秒"%[name,game.wave,ceili(game.elapsed)],360,y+119,24,BLUE,560)
@@ -111,6 +113,8 @@ func perks_panel(y: float):
 				hint="城防上限 +3，本关禁疗"
 			label(hint,463,v,22,CREAM,368)
 	var footer := "赐福 %d 项   ·   效果持续至本局结束"%count
+	if game.oaths:
+		footer="誓约    ·    "+Game.Pacts.labels(game.oaths)
 	if game.kind==Trials.Kind.VOYAGE and not game.routes.is_empty():
 		var route := PackedStringArray()
 		for id in game.routes:

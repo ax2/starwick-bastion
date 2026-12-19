@@ -3,7 +3,7 @@ extends RefCounted
 # A checkpoint is taken only on the tick that creates a wave. Enemy objects, FX,
 # scene nodes, credentials, file paths and saved-profile objects are never serialized.
 const Game = preload("res://core/battle.gd")
-const INTS = ["kind","start_day","mission","wave","gate","max_gate","mana","summons","merges",
+const INTS = ["kind","oaths","start_day","mission","wave","gate","max_gate","mana","summons","merges",
 	"kills","leaks","ordinal","interrupted","talent","depth"]
 const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","pulse_mod","energy_mod"]
 const ARRAYS = ["board","bag","lineup","mastery","reactions","blocked","hits_by_kind","escapes","routes","sigils"]
@@ -46,6 +46,8 @@ static func valid(data: Dictionary) -> bool:
 			return false
 	if data.talent>3 or data.kind>Game.Trials.Kind.VOYAGE or data.mission>=Game.Campaign.LEVELS.size() or data.wave<1 or data.hero>2:
 		return false
+	if not Game.Pacts.valid(data.oaths) or (data.oaths!=0 and data.kind!=Game.Trials.Kind.STORY):
+		return false
 	if data.gate<1 or data.max_gate<data.gate or data.max_gate>128 or data.level<1 or data.level>30:
 		return false
 	if not integers(data.get("sigils"),3,2) or not Game.Stars.valid(data.level,data.sigils):
@@ -82,7 +84,7 @@ static func valid(data: Dictionary) -> bool:
 	if not data.get("blocked") is Array or data.blocked.size()!=3:
 		return false
 	for delay in data.blocked:
-		if not delay is float or delay<0 or delay>5 or not is_finite(delay):
+		if not delay is float or delay<0 or delay>6 or not is_finite(delay):
 			return false
 	if not data.get("board") is Array or data.board.size()!=9 or data.board.count(null)==9:
 		return false
@@ -102,6 +104,8 @@ static func restore(raw: String):
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
 	if data is Dictionary and data.get("schema")==1:
+		if not data.has("oaths"):
+			data.oaths=0
 		if not data.has("sigils"):
 			data.sigils=[0,0,0]
 		if not data.has("depth"):

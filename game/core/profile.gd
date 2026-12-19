@@ -3,7 +3,8 @@ const Map = preload("res://core/campaign.gd")
 const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
-const VERSION = 5
+const Pacts = preload("res://core/oaths.gd")
+const VERSION = 6
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
 var p: Dictionary
@@ -40,7 +41,7 @@ func _init(location := DEFAULT_PATH):
 		notice = "存档无法读取，旧数据将保留"
 
 func fresh() -> Dictionary:
-	return {"version":VERSION,"checkpoint":"","quality":2,"gold":150,"xp":0,"stars":Map.new_stars(),"stage":0,
+	return {"version":VERSION,"checkpoint":"","quality":2,"gold":150,"xp":0,"honors":Pacts.blank(),"stars":Map.new_stars(),"stage":0,
 		"hero":0,"auto":false,"music":true,"sound":true,"particles":true,"numbers":true,
 		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank()).merged(Market.blank()).merged(Trials.defaults())
 
@@ -75,7 +76,9 @@ func validate(src) -> Dictionary:
 				return {}
 			for i in range(val.size()):
 				var cap := Growth.slot_limit(key)
-				if key=="items":
+				if key=="honors":
+					cap = 63
+				elif key=="items":
 					cap = 12
 				elif key=="stock":
 					cap = 3 if i in [1,2,3] else 1
@@ -91,6 +94,10 @@ func validate(src) -> Dictionary:
 				return {}
 			data[key] = int(val)
 	data.version=VERSION
+	for mission in range(data.honors.size()):
+		var mask: int=data.honors[mission]
+		if not Pacts.valid(mask) or (mask!=0 and not Pacts.unlocked(data,mission)):
+			return {}
 	if data.party>=Growth.PARTIES.size():
 		return {}
 	for key in Growth.PARTIES:
@@ -166,7 +173,14 @@ func settle(battle) -> Dictionary:
 	var bonus := 0
 	if battle.kind==Trials.Kind.VOYAGE and battle.depth>Trials.Voyage.highest(p):
 		return {"saved":false,"gold":0,"xp":0,"first":false}
-	if battle.kind!=Trials.Kind.STORY:
+	if battle.oaths:
+		if battle.kind!=Trials.Kind.STORY or not Pacts.valid(battle.oaths) or not Pacts.unlocked(next,id):
+			return {"saved":false,"gold":0,"xp":0,"first":false}
+		var receipt=Pacts.record(next,battle)
+		summary=receipt.summary
+		bonus=receipt.bonus
+		is_first=false
+	elif battle.kind!=Trials.Kind.STORY:
 		var record := Trials.record(next,battle)
 		summary = record.summary
 		bonus = record.bonus

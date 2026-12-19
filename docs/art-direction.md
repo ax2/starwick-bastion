@@ -44,6 +44,19 @@ Left: the same lancer now in magnificent gilded armor, with a flowing scarlet ca
 
 Each character and their weapon must be completely contained in its own square with a wide clear gutter around it. No objects touch. Keep deliberate transparent space between characters and between rows. Consistent scale. No letters, no scenery, no tiles, no frame, no interface, NO background, no floor or drop shadows. There are SIX figures, three above and three below.
 
+## game/art/oaths.png
+
+Use case: stylized-concept. Create a professional polished fantasy tower-defense game ICON ATLAS on genuine transparent alpha background. Landscape 3:2 canvas 1536 x 1024. Exactly six separate full-color standalone small inventory icons, placed on an invisible equal 3 COLUMN by 2 ROW grid. Each icon is centered in its own square cell, occupies ONLY the central 70% of the cell, with ENORMOUS transparent gutters between them, with equal margins at top and bottom. Keep distinct forms, very readable at 64x64. Deep crisp painterly anime RPG rendering, elaborate bevelled warm gold metal trim, heavy dark navy outlines, faceted colorful gems, punchy highlights, tactile and dynamic silhouettes. No rectangular frames, no base medallions, no UI tiles, no background, no words, no typography, no pictograms of letters, no numbers.
+
+Top row LEFT: Golden armored heavy scarab carapace with raised teal-jade plates and hefty gold ribs.
+Top row CENTER: A narrow molten violet vertical magical rift held closed by two golden crossbars, locked with a purple crystal padlock.
+Top row RIGHT: Two halves of a broken chunky turquoise and silver chain, posed diagonally, snapped in half, two or three metallic splinters flying between them.
+Bottom row LEFT: A large jagged bright azure blue replenishment crystal with a glowing zigzag red fracture splitting into shards.
+Bottom row CENTER: A dramatic magical eclipse, bright amber crescent sun behind an opaque dark indigo moon, ringed by short blazing triangular sunrays, a tiny red gem suspended beneath it.
+Bottom row RIGHT: A crumbling red stone castle gate on fire, black drawbridge, gold spikes on two red flaming towers.
+
+Exactly six separate images detached against transparency. Preserve wide empty transparent space between icons. No scenery, no characters.
+
 ## game/art/citadel.png
 
 Use case: stylized-concept. A single full bleed, beautiful hand-painted illustration for the home screen of a premium original portrait mobile game called Starwick Bastion. Tall phone wallpaper aspect ratio 9:16, absolutely NO text or UI. Enchanting magical blue hour sky with tiny shooting golden stars, a huge soft pale crescent moon in upper right corner, dramatic clouds. ONE iconic breathtaking compact white stone citadel with cobalt slate roofs and whimsical asymmetrical turrets perched on a green rocky floating island at center. Its large high tower, at x=50% y=33%, holds a radiant golden four point star suspended in a circle of brass celestial rings, a beacon. Warm amber windows and pennants on the turrets. Suspended stone bridge leading into the castle gate in perspective. Wispy distant mountains, little floating islands with pines, teal waterfalls and billowing clouds on either side. Luminous painted edges, confident brush strokes, charming chunky exaggerated scale forms and strong silhouette, vibrant sapphire / deep teal palette offset by warm oranges. Castle and island fill middle third of image, upper 23% calm deep blue sky negative space for title, lower third is vignetted dark blue foreground cliffs and gorge with sparkles. Whimsical cinematic storybook fantasy matte painting, high-end 2.5D game key art, no characters, no lettering, no borders or symbols except beacon.

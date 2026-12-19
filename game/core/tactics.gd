@@ -26,6 +26,7 @@ const CARDS = [
 var hero := 0
 var level := 1
 var energy := 32.0
+var charge := 1.0
 var buff := 0.0
 var earned: Array[int] = []
 var offered: Array[int] = []
@@ -54,7 +55,7 @@ func has(id: int) -> bool:
 	return earned.has(id)
 
 func add_energy(amount: float):
-	energy = minf(100.0,energy+amount)
+	energy = minf(100.0,energy+amount*charge)
 
 func step(dt: float):
 	buff = maxf(0,buff-dt)

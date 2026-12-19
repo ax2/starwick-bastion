@@ -436,6 +436,8 @@ func commands():
 		var u = game.board[selected]
 		var data = C.GUARDS[u.kind]
 		label("%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint],360,y+32,24,Color(data.color),655)
+	elif game.oaths and (game.state=="ready" or floori(t/4.0)%2==0):
+		label("誓约    ·    "+Game.Pacts.labels(game.oaths),360,y+32,24,GOLD,652)
 	elif game.kind==Game.Trials.Kind.VOYAGE and game.state=="live":
 		var stop := Game.Trials.Voyage.active(game)
 		var info: String = Game.Trials.Voyage.ISLES[stop][0]+"    ·    "+Game.Trials.Voyage.ISLES[stop][2] if stop>=0 else "守住本波后选择航线"
@@ -582,7 +584,10 @@ func draw_forecast():
 		label(desc,360,y+150,24,CREAM,548)
 		return
 	panel(Rect2(71,y-155,578,365),Color("0d203ef5"),GOLD,32,3)
-	label(game.contract[0],360,y-102,40,GOLD)
+	var heading: String=game.contract[0]
+	if game.oaths:
+		heading+="   ·   %d 重誓约"%Game.Pacts.tier(game.oaths)
+	label(heading,360,y-102,38,GOLD,527)
 	title_rule(y-57,348)
 	for i in range(3):
 		var x := 200+i*160

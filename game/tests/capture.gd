@@ -198,7 +198,43 @@ func check():
 	await desert_run()
 	await formation_check()
 	await defense_case()
+	await oath_case()
 	quit()
+
+func oath_case():
+	app.home()
+	app.select_stage(0)
+	app.ui_seed=73
+	await save_frame("cleared_home")
+	app.dispatch("oath")
+	await save_frame("pact_menu")
+	for i in [0,4,1]:
+		app.dispatch("pledge"+str(i))
+	await save_frame("pact_three")
+	app.dispatch("pact_go")
+	await save_frame("pact_ready")
+	app.game.tactics.automatic=true
+	app.dispatch("start")
+	var sealed:=false
+	for frame in range(6000):
+		if app.modal=="draft":
+			app.dispatch("card0")
+		if frame%35==0 and frame>130:
+			Bot.act(app.game)
+		app._process(1.0/30.0)
+		if frame==106:
+			await save_frame("pact_fight")
+			sealed=app.game.blocked[0]>0
+		if app.modal=="outcome":
+			break
+	if not sealed or app.game.state!="won" or app.profile.p.honors[0]!=19:
+		push_error("Expected a three-oath win")
+		return
+	await save_frame("pact_won")
+	app.dispatch("oath")
+	await save_frame("pact_record")
+	app.dispatch("pact_next")
+	await save_frame("pact_locked")
 
 func defense_case():
 	app.home()

@@ -1,4 +1,4 @@
-extends "res://ui/formation.gd"
+extends "res://ui/oath_view.gd"
 
 const Book = preload("res://core/checkpoint.gd")
 var pending
@@ -102,7 +102,7 @@ func home():
 	audio.score("dawn")
 	cancel_pointer()
 
-func new_battle():
+func new_battle(mask:=0):
 	mode = "battle"
 	modal = ""
 	selected = -1
@@ -112,6 +112,8 @@ func new_battle():
 	accum = 0
 	fx.clear()
 	game = create_run(ui_seed if ui_seed else randi(),region,current_stage%Campaign.WIDTH,hero,auto_skill)
+	if trial==0 and Pacts.unlocked(profile.p,game.mission) and Pacts.valid(mask):
+		game.oaths=mask
 	first_lesson = trial==0 and current_stage==0 and profile.p.runs==0
 	audio.score("siege")
 
@@ -201,7 +203,10 @@ func draw_home():
 	label(Tactics.HEROES[hero].name+"  Lv.%d"%profile.p.leaders[hero],hero_pos.x,hero_pos.y+73,24,CREAM,192,6)
 	if profile.p.stock[0]==0:
 		mark(Vector2(549,h-120),15,GOLD)
-	button("formation",Rect2(441,y-260,207,86),"       编队 %d"%(profile.p.party+1),"blue",28)
+	if profile.stars()>0:
+		button("oath",Rect2(441,y-360,207,86),"        誓约","dark",29)
+		sprite("oath",4,Vector2(490,y-323),96)
+	button("formation",Rect2(441,y-260,207,86),"           编队 %d"%(profile.p.party+1),"blue",28)
 	sprite("guard",Growth.party(profile.p)[0],Vector2(490,y-224),91)
 	button("voyage",Rect2(441,y-160,207,86),"       远征","dark",30)
 	sprite("isle",4,Vector2(490,y-130+4*sin(t*1.8)),99)
@@ -229,10 +234,15 @@ func draw_panel():
 		title_rule(cy-196)
 		sprite("portrait",pending.tactics.hero,Vector2(360,cy-76),197)
 		var mission_name: String = pending.contract[0] if pending.kind==0 else Trials.NAMES[pending.kind]
+		if pending.oaths:
+			mission_name+="   %d 重誓约"%Pacts.tier(pending.oaths)
 		label("%s    ·    第 %d 波"%[mission_name,pending.wave],360,cy+70,31,CREAM,524)
 		label("从本波起点继续，保留阵容与赐福",360,cy+131,24,BLUE,527)
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
+		return
+	if modal=="oath":
+		oath_menu(cy)
 		return
 	if modal=="formation":
 		formation_menu(cy)
@@ -322,7 +332,7 @@ func draw_panel():
 			label("击退 %d     合成 %d     到达第 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
 			label("城防剩余 %d / %d    ·    用时 %d 秒"%[game.gate,game.max_gate,ceili(game.elapsed)],360,y+372,25,TEAL)
 			var advice: String="城防完好，取得三星！" if result_stars==3 else game.audit.suggestion(game.lineup).title
-			label(reward.get("summary","") if trial!=0 else advice,360,y+438,26,GOLD,541)
+			label(reward.get("summary","") if trial!=0 or (game.oaths and result_stars>0) else advice,360,y+438,26,GOLD,541)
 			var peak: int = game.hits_by_kind.max()
 			var lead: int = game.hits_by_kind.find(peak)
 			var hero_name: String = Tactics.HEROES[game.tactics.hero].name
@@ -338,7 +348,9 @@ func draw_panel():
 			button("home",Rect2(78,y+656,179,88),"主城","blue",27)
 			button("battle",Rect2(267,y+656,179,88),"再战","blue",27)
 			var go: bool = result_stars>0 and current_stage%5<4 and reward.saved
-			if trial==Trials.Kind.VOYAGE:
+			if game.oaths:
+				button("oath",Rect2(456,y+656,183,88),"誓约","gold",27)
+			elif trial==Trials.Kind.VOYAGE:
 				button("voyage",Rect2(456,y+656,183,88),"远征","gold",27)
 			elif trial:
 				button("trials",Rect2(456,y+656,183,88),"试炼","gold",27)
@@ -377,7 +389,8 @@ func campaign_menu(cy: float):
 		else:
 			label("未解锁",578,at,22,EDGE)
 	label("本章首关可直接挑战    ·    已获 %d / %d 星"%[profile.stars(),Campaign.max_stars()],360,y+936,24,TEAL,596)
-	button("back",Rect2(74,y+983,574,80),"返回","gold")
+	button("back",Rect2(69,y+983,249,80),"返回","blue",27)
+	button("oath",Rect2(333,y+983,318,80),"星火誓约","gold",27,2)
 
 func hero_menu(cy: float):
 	var y := cy-520
@@ -502,7 +515,27 @@ func dispatch(key: String):
 	hot.clear()
 	queue_redraw()
 	match key:
-		"battle": new_battle()
+		"battle":
+			new_battle(game.oaths if modal=="outcome" and game!=null else 0)
+		"oath":
+			if modal=="outcome":
+				home()
+			configure_oaths(current_stage)
+			open_info("oath")
+		"pact_prev": configure_oaths(pact_level-1)
+		"pact_next": configure_oaths(pact_level+1)
+		"pact_go":
+			if modal!="oath":
+				return
+			var cleared:=Pacts.unlocked(profile.p,pact_level)
+			if not Campaign.room(pact_level,profile.p.stars):
+				notify_player("先通过本章上一关",h*.5+388)
+			elif cleared and pact_mask==0:
+				notify_player("至少选择一条誓约",h*.5+388)
+			else:
+				select_stage(pact_level)
+				trial=0
+				new_battle(pact_mask if cleared else 0)
 		"discard": open_info("confirm_drop")
 		"accept":
 			if modal=="confirm_sell":
@@ -623,7 +656,9 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if modal=="formation" and key.begins_with("party"):
+			if modal=="oath" and key.begins_with("pledge"):
+				choose_oath(int(key.right(1)))
+			elif modal=="formation" and key.begins_with("party"):
 				switch_party(int(key.right(1)))
 			elif modal=="formation" and key.begins_with("pick"):
 				exchange(int(key.right(1)))
