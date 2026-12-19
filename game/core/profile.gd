@@ -1,5 +1,6 @@
 extends RefCounted
 const Map = preload("res://core/campaign.gd")
+const Growth = preload("res://core/growth.gd")
 const VERSION = 1
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
@@ -39,7 +40,7 @@ func _init(location := DEFAULT_PATH):
 func fresh() -> Dictionary:
 	return {"version":VERSION,"gold":150,"xp":0,"stars":Map.new_stars(),"stage":0,
 		"hero":0,"auto":false,"music":true,"sound":true,"particles":true,"numbers":true,
-		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}
+		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank())
 
 func number(x) -> bool:
 	return (x is int or x is float) and is_finite(float(x)) and x>=0 and x<=1_000_000_000 and float(x)==floorf(float(x))
@@ -60,15 +61,20 @@ func validate(src) -> Dictionary:
 			if not val is Array or val.size()!=data[key].size():
 				return {}
 			for i in range(val.size()):
-				if not number(val[i]) or val[i]>3:
+				if not number(val[i]) or val[i]>Growth.slot_limit(key):
+					return {}
+				if key in ["leaders","units"] and val[i]<1:
 					return {}
 				data[key][i] = int(val[i])
 		else:
 			if not number(val):
 				return {}
 			data[key] = int(val)
-	if data.hero>2 or not Map.room(data.stage,data.stars):
+	if data.talent>3 or data.hero>2 or not Map.room(data.stage,data.stars):
 		return {}
+	for slot in data.slots:
+		if slot and (data.gear[slot-1]<1 or data.slots.count(slot)>1):
+			return {}
 	return data
 
 # Mutations publish only after the new JSON can be read back. Keep one older snapshot.

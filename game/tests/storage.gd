@@ -47,5 +47,28 @@ func _init():
 	for suffix in ["",".new",".bak"]:
 		if FileAccess.file_exists(path+suffix):
 			DirAccess.remove_absolute(path+suffix)
+	var old := {"version":1,"stage":0,"hero":0,"stars":Save.Map.new_stars(),"gold":200,"xp":2}
+	expect(save.validate(old).leaders==[1,1,1],"add defaults to v0.4 saves")
+	var s := Save.new("")
+	var growth = Save.Growth
+	expect(growth.train(s,0,0).begins_with("已") and s.p.leaders[0]==2,"leader trained")
+	expect(growth.train(s,0,0).begins_with("已") and s.p.leaders[0]==3,"unlock talent threshold")
+	var wallet: int = s.p.gold
+	growth.train(s,1,0)
+	expect(s.p.gold==wallet and s.p.units[0]==1,"cannot overspend")
+	s.update({"gold":100000,"talent":1})
+	for group in range(4):
+		for rank in range(33):
+			growth.train(s,group,0)
+		expect(s.p[growth.GROUPS[group]][0]==growth.LIMITS[group],"level cap")
+	growth.train(s,3,1)
+	growth.train(s,3,2)
+	growth.equip(s,1)
+	growth.equip(s,2)
+	expect(s.p.slots==[1,2],"slot limit")
+	var upgraded := Game.new(100)
+	growth.prepare(upgraded,s.p)
+	expect(upgraded.power_mod>1.19 and upgraded.max_gate==21 and upgraded.talent==1 and upgraded.tactics.level==30,"growth applied")
+	expect(not s.update({"slots":[2,2]}) and not s.update({"leaders":[1,31,1]}),"invalid upgrade data")
 	print("STORAGE ",tests," checks, ",failed," failures")
 	quit(int(failed>0))

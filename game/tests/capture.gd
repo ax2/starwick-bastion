@@ -27,6 +27,11 @@ func check():
 	app.audio.music_on = false
 	app.audio.score("dawn")
 	await save_frame("home")
+	app.dispatch("workshop")
+	await save_frame("workshop")
+	app.dispatch("section3")
+	await save_frame("gear")
+	app.dispatch("back")
 	app.dispatch("battle")
 	await save_frame("ready")
 	app.dispatch("start")

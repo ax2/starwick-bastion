@@ -1,8 +1,7 @@
-extends "res://ui/field.gd"
+extends "res://ui/workshop.gd"
 
 const Profile = preload("res://core/profile.gd")
 const Campaign = preload("res://core/campaign.gd")
-var profile
 var save_file := Profile.DEFAULT_PATH
 var map_area := 0
 var reward := {}
@@ -75,6 +74,7 @@ func new_battle():
 	fx.clear()
 	game = Game.new(ui_seed if ui_seed else randi(),region,hero,current_stage%Campaign.WIDTH)
 	game.tactics.automatic = auto_skill
+	Growth.prepare(game,profile.p)
 	audio.score("siege")
 
 func done():
@@ -137,14 +137,19 @@ func draw_home():
 	button("prev",Rect2(90,y-39,80,85),"<","blue",38)
 	button("next",Rect2(550,y-39,80,85),">","blue",38)
 	button("battle",Rect2(112,y+47,496,105),"开始守卫","gold",40,5)
-	button("heroes",Rect2(28,h-122,158,89),"英雄","blue",27,13)
-	button("map_menu",Rect2(196,h-122,158,89),"战役","blue",27,15)
-	button("guide",Rect2(365,h-122,158,89),"图鉴","dark",27,6)
-	button("help",Rect2(533,h-122,158,89),"指南","dark",27,4)
+	var actions := ["heroes","map_menu","workshop","guide","help"]
+	for i in range(actions.size()):
+		var x := 18+138*i
+		button(actions[i],Rect2(x,h-134,130,115),"","blue" if i<3 else "dark")
+		icon([13,15,12,6,4][i],x+65,h-99,52)
+		label(["英雄","战役","工坊","图鉴","指南"][i],x+65,h-56,24,CREAM,114,3)
 	sprite("guard",6+hero,Vector2(121,h-437),143)
 
 func draw_panel():
 	var cy := h*.5
+	if modal=="workshop":
+		workshop(cy)
+		return
 	if modal=="map":
 		campaign_menu(cy)
 		return
@@ -259,7 +264,7 @@ func hero_menu(cy: float):
 		glow(Vector2(145,at-12),109,Color(Color(data.color),.32))
 		sprite("guard",6+i,Vector2(147,at-13),148)
 		label("已出战" if chosen else "选用",149,at+74,23,TEAL if chosen else BLUE)
-		label(data.name+"    ·    "+data.title,433,at-59,29,Color(data.color),378)
+		label(data.name+" Lv.%d   ·   "%profile.p.leaders[i]+data.title,433,at-59,29,Color(data.color),378)
 		label(data.passive,433,at-12,22,BLUE,394)
 		label(data.skill,433,at+24,22,GOLD,384)
 		label(data.active,433,at+61,22,CREAM,391)
@@ -347,7 +352,7 @@ func dispatch(key: String):
 		"start":
 			selected = -1
 			game.start()
-		"guide","settings","help","heroes": open_info(key)
+		"guide","settings","help","heroes","workshop": open_info(key)
 		"auto":
 			auto_skill = not auto_skill
 			if game!=null:
@@ -370,7 +375,9 @@ func dispatch(key: String):
 			else:
 				notify_player("至少保留一名守卫",board_y-90)
 		_:
-			if key.begins_with("mission"):
+			if modal=="workshop":
+				workshop_action(key)
+			elif key.begins_with("mission"):
 				select_stage(int(key.trim_prefix("mission")))
 			elif key.begins_with("hero"):
 				hero = int(key.right(1))

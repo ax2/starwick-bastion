@@ -3,6 +3,13 @@ const Campaign = preload("res://core/campaign.gd")
 var mission := 0
 var contract: Array
 var reward_claimed := false
+var mastery := [1,1,1,1,1,1]
+var power_mod := 1.0
+var speed_mod := 1.0
+var cold_mod := 1.0
+var pulse_mod := 1.0
+var energy_mod := 1.0
+var talent := 0
 const C = preload("res://core/catalog.gd")
 const Tactics = preload("res://core/tactics.gd")
 var tactics: Tactics
@@ -152,7 +159,7 @@ func move(a: int, b: int) -> bool:
 	unit.cd = 0.0
 	board[b] = unit
 	merges += 1
-	tactics.add_energy(15 if tactics.has(4) else 5)
+	tactics.add_energy((15 if tactics.has(4) else 5)+(6 if talent==2 else 0))
 	if tactics.hero==2:
 		mana += 3
 	if cast_lane==b%3:
@@ -161,7 +168,7 @@ func move(a: int, b: int) -> bool:
 	emit({"type":"merge","slot":b,"kind":unit.kind,"amount":unit.star})
 	for f in foes:
 		if f.lane == b%3 and f.hp > 0:
-			strike(f,unit.kind,(76.0 if tactics.has(4) else 38.0)*C.RANK_POWER[unit.star])
+			strike(f,unit.kind,(76.0 if tactics.has(4) else 38.0)*C.RANK_POWER[unit.star]*pulse_mod)
 	collect_dead()
 	return true
 
@@ -224,7 +231,7 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 			f.burn = 2.0
 			f.fire = maxf(f.fire,power*0.10)
 		2:
-			f.chill = 2.4 if tactics.hero==1 else 1.6
+			f.chill = (2.4 if tactics.hero==1 else 1.6)*cold_mod
 		4:
 			f.armor = 2.0
 		5:
@@ -264,6 +271,7 @@ func boss_action(f: Dictionary) -> void:
 	match f.kind:
 		6: gate = maxi(0,gate-2)
 		7:
+			gate = maxi(0,gate-1)
 			for j in range(3):
 				spawn(2,j,minf(490,f.p))
 		8:
@@ -293,10 +301,13 @@ func aim(index: int) -> Dictionary:
 func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	var k: int = unit.kind
 	var def = C.GUARDS[k]
-	unit.cd = def.delay/tactics.attack_factor()
+	unit.cd = def.delay/(tactics.attack_factor()*speed_mod)
 	unit.kick = 0.2
 	var power: float = def.damage*C.RANK_POWER[unit.star]
 	power *= tactics.attack_power(unit.star,index%3!=target.lane)
+	power *= (1+(mastery[k]-1)*.025)*power_mod
+	if index<3 and talent==1:
+		power *= 1.18
 	emit({"type":"shot","slot":index,"kind":k,"lane":target.lane,"p":target.p})
 	strike(target,k,power)
 	if k not in [1,3,4]:
@@ -322,7 +333,7 @@ func collect_dead() -> void:
 				cast_lane = -1
 				boss_type = -1
 			kills += 1
-			tactics.add_energy(1.55)
+			tactics.add_energy(1.55*energy_mod)
 			mana += int(tactics.has(5))
 			mana += 3 if f.kind < 3 else 5
 			emit({"type":"kill","lane":f.lane,"p":f.p,"kind":f.kind})
@@ -387,6 +398,8 @@ func choose(index: int) -> bool:
 	return true
 
 func advance_wave():
+	if wave%2==0 and talent==3 and mission!=13:
+		gate = mini(gate+1,max_gate)
 	wave += 1
 	mana += 4 if mission==7 else 10
 	start_wave()
@@ -411,6 +424,7 @@ func skill() -> bool:
 		2:
 			mana += 12
 			tactics.buff = 6.0*minf(mult,1.5)
+			mana += int((tactics.level-1)/3.0)
 	collect_dead()
 	return true
 

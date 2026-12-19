@@ -32,7 +32,7 @@ const RANK_POWER = [0.0,1.0,2.18,4.74,10.2,22.0]
 const RANK_COLOR = ["","b5daf8","69f2ca","67bdff","d89cff","ffcc56"]
 const REGIONS = [
 	{"name":"星桥初战", "difficulty":"入门", "hp":1.0, "speed":1.0, "group":[0,1,0], "order":[0,1,2,3,4,5], "boss":6, "hazard":"震地 · 城防受损", "tip":"霜铃压制巨像，铜锤击破铁卫"},
-	{"name":"霜月冰峡", "difficulty":"进阶", "hp":1.92, "speed":1.09, "group":[5,2,4], "order":[2,5,1,3,0,4], "boss":7, "hazard":"招魂 · 三路增援", "tip":"烬火融冰，青羽射落夜翼"},
+	{"name":"霜月冰峡", "difficulty":"进阶", "hp":1.92, "speed":1.09, "group":[5,2,4], "order":[2,5,1,3,0,4], "boss":7, "hazard":"招魂 · 城防 -1，增援三路", "tip":"烬火融冰，青羽射落夜翼"},
 	{"name":"熔谷龙巢", "difficulty":"挑战", "hp":2.30, "speed":1.10, "group":[3,4,1], "order":[1,3,4,0,5,2], "boss":8, "hazard":"龙息 · 灼伤并封路", "tip":"铜锤破甲，荆棘封锁治疗"}
 ]
 const REACTIONS = [
