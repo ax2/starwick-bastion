@@ -110,7 +110,7 @@ func settle():
 	loss.state="lost"
 	expect(s.settle(loss).gold==0 and O.total(s.p.honors)==60,"loss no reward")
 
-func run_trial(mission: int,rank: int,mask: int,n: int) -> Array:
+func run_trial(mission: int,rank: int,mask: int,n: int,with_marks:=false) -> Array:
 	var b=Game.new(65+n,floori(mission/5.0),n%3,mission%5)
 	var p=Save.new("").p
 	if rank:
@@ -121,6 +121,12 @@ func run_trial(mission: int,rank: int,mask: int,n: int) -> Array:
 		p.slots=[1,3]
 		p.talent=1
 		p.constellations=[2,0,0,1,0,0,2,0,0] if rank==1 else [2,2,2,2,2,1,2,2,1]
+	if with_marks:
+		p.stars.fill(3)
+		p.honors.fill(7)
+		p.honors[19]=0
+		p.marks.fill(3)
+		p.marks[Game.Marks.KEEP]=2
 	Save.Growth.prepare(b,p)
 	b.record_fx=false
 	b.oaths=mask
@@ -153,4 +159,15 @@ func _init():
 	print("OATHS ",checks," checks, ",failed," failures")
 	if "--simulate" in OS.get_cmdline_user_args():
 		simulate()
+	if "--engraved" in OS.get_cmdline_user_args():
+		for rank in [1,2]:
+			for marked in [false,true]:
+				for mask in [0,1,7,21,42,56]:
+					var cleared:=0
+					var perfect:=0
+					for n in range(12):
+						var row=run_trial(19,rank,mask,n,marked)
+						cleared+=row[0]
+						perfect+=row[1]
+					print("tier=",rank," engraved=",marked," mask=",mask," wins=",cleared,"/12 perfect=",perfect)
 	quit(int(failed>0))

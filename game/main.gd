@@ -1,4 +1,4 @@
-extends "res://ui/oath_view.gd"
+extends "res://ui/engraving_view.gd"
 
 const Book = preload("res://core/checkpoint.gd")
 var pending
@@ -240,6 +240,9 @@ func draw_panel():
 		label("从本波起点继续，保留阵容与赐福",360,cy+131,24,BLUE,527)
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
+		return
+	if modal=="marks":
+		engraving_menu(cy)
 		return
 	if modal=="oath":
 		oath_menu(cy)
@@ -517,6 +520,16 @@ func dispatch(key: String):
 	match key:
 		"battle":
 			new_battle(game.oaths if modal=="outcome" and game!=null else 0)
+		"marks":
+			preview_marks(modal)
+			modal="marks"
+		"save_marks":
+			if modal=="marks" and profile.update({"marks":mark_preview}):
+				go_back()
+				audio.play("merge")
+				notify_player("已保存刻印，下一场生效",h*.73)
+			else:
+				notify_player("未能保存，原刻印已保留",h*.5)
 		"oath":
 			if modal=="outcome":
 				home()
@@ -656,7 +669,9 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if modal=="oath" and key.begins_with("pledge"):
+			if modal=="marks":
+				mark_action(key)
+			elif modal=="oath" and key.begins_with("pledge"):
 				choose_oath(int(key.right(1)))
 			elif modal=="formation" and key.begins_with("party"):
 				switch_party(int(key.right(1)))
@@ -730,7 +745,9 @@ func go_back():
 	if modal=="market" and not quote.is_empty():
 		quote = {}
 		return
-	if modal=="credits":
+	if modal=="marks":
+		modal=marks_origin
+	elif modal=="credits":
 		modal = "settings"
 	elif modal=="outcome":
 		home()

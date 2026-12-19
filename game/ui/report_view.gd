@@ -77,6 +77,9 @@ func score_panel(y: float):
 		panel(Rect2(59,v-40,602,81),Color("20395b" if i==0 else "172c4e"),GOLD if i==0 and amount else EDGE,16)
 		sprite("guard" if id<C.HERO_SOURCE else "leader",id if id<C.HERO_SOURCE else game.tactics.hero,Vector2(111,v),78)
 		label(data.name,213,v-14,25,CREAM,113)
+		if id<C.HERO_SOURCE:
+			for j in range(game.marks[id]):
+				gem(Vector2(264+17*j,v-15),7,TEAL)
 		label(str(amount),436,v-14,25,Color(data.color),180)
 		label("%.1f%%"%pct,589,v,25,GOLD if i==0 else BLUE,118)
 		meter(Rect2(163,v+11,358,15),float(amount)/maxi(1,leader),Color(data.color))

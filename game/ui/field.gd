@@ -197,6 +197,9 @@ func effects():
 				var from := rowpos(e.slot)-Vector2(0,22)
 				var dest := track(e.lane,e.p)
 				missile(from,dest,e.kind,e.star,a,c)
+			"echo":
+				var origin:=rowpos(e.slot)+Vector2(28,-30)
+				missile(origin,track(e.lane,e.p),0,e.star,a,TEAL)
 			"pierce":
 				var begin := track(e.lane,e.y)
 				var end := track(e.lane,e.p)
@@ -402,6 +405,8 @@ func battlement():
 		gem(p+Vector2(-67,-28),19,INK)
 		gem(p+Vector2(-67,-28),16,grade)
 		label(str(u.star),p.x-67,p.y-28,19,INK,26)
+		for n in range(game.marks[u.kind]):
+			gem(p+Vector2(-69,34-15*n),6,TEAL)
 		for j in range(u.star):
 			mark(p+Vector2(68,36-j*17),9,GOLD)
 		if u.star>=3:

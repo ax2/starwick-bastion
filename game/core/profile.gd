@@ -4,7 +4,7 @@ const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
 const Pacts = preload("res://core/oaths.gd")
-const VERSION = 6
+const VERSION = 7
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
 var p: Dictionary
@@ -98,6 +98,8 @@ func validate(src) -> Dictionary:
 		var mask: int=data.honors[mission]
 		if not Pacts.valid(mask) or (mask!=0 and not Pacts.unlocked(data,mission)):
 			return {}
+	if not Growth.Marks.valid(data.marks,Pacts.total(data.honors)):
+		return {}
 	if data.party>=Growth.PARTIES.size():
 		return {}
 	for key in Growth.PARTIES:

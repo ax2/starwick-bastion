@@ -2,6 +2,7 @@ extends RefCounted
 
 const C = preload("res://core/catalog.gd")
 const Stars = preload("res://core/constellations.gd")
+const Marks=preload("res://core/engravings.gd")
 const PARTIES = ["lineup","lineup_b","lineup_c"]
 const DEFAULTS = [C.DEFAULT_LINEUP,[4,2,0,3,6,8],[5,1,7,2,4,8]]
 const GROUPS = ["leaders","units","research","gear"]
@@ -27,7 +28,7 @@ const TALENTS = [
 ]
 
 static func blank() -> Dictionary:
-	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1,1,1,1],"party":0,
+	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1,1,1,1],"party":0,"marks":Marks.blank(),
 		"lineup":DEFAULTS[0].duplicate(),"lineup_b":DEFAULTS[1].duplicate(),"lineup_c":DEFAULTS[2].duplicate(),"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0,
 		"constellations":[0,0,0,0,0,0,0,0,0]}
 
@@ -97,6 +98,7 @@ static func prepare(b,p: Dictionary):
 	b.mana += p.research[1]*3
 	b.tactics.add_energy(p.research[2]*5.0)
 	b.mastery = p.units.duplicate()
+	b.marks=p.marks.duplicate()
 	b.power_mod = 1+equipped(p,0)*.04
 	b.speed_mod = 1+equipped(p,2)*.03
 	b.cold_mod = 1+equipped(p,3)*.12

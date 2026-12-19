@@ -71,6 +71,8 @@ godot --headless --path game --script res://tests/trials.gd
 godot --headless --path game --script res://tests/checkpoint.gd
 godot --headless --path game --script res://tests/defense.gd
 godot --headless --path game --script res://tests/oaths.gd -- --simulate
+godot --headless --path game --script res://tests/engravings.gd
+godot --headless --path game --script res://tests/oaths.gd -- --engraved
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/stars.gd -- --balance --extended
 godot --headless --path game --script res://tests/sunspire.gd -- --simulate
@@ -118,6 +120,23 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 | 贫矿 | 每次召唤多消耗 3 晶石 | 选菲洛或带上星矿补给 |
 | 暮蚀 | 战斗蓄能减少 40% | 开局能量加成仍完整生效 |
 | 危城 | 每个突破者多扣 1 点城防 | 以寒霜和快速射击拦截冲锋 |
+
+## 守卫刻印
+
+从「工坊 → 守卫刻印」或「誓约 → 刻印」进入。每个刻印分三阶，依次花费 1、2、3 枚印记，随时可退阶或重置。点「保存刻印」后从下一局生效，取消会放弃所有草稿。每日挑战不带入刻印。战场与贡献战报的小青色菱形代表刻印等级。
+
+| 守卫 | 刻印效果 | 一阶 / 二阶 / 三阶 |
+| --- | --- | --- |
+| 青羽 | 每四击额外追加一箭 | 原攻击的 30% / 50% / 70% |
+| 烬火 | 提升持续灼烧伤害 | 15% / 30% / 45% |
+| 霜铃 | 延长减速 | 0.25 / 0.50 / 0.75 秒 |
+| 苍雷 | 提升弹射伤害 | 10% / 20% / 30% |
+| 铜锤 | 延长破甲 | 0.4 / 0.8 / 1.2 秒 |
+| 荆棘 | 加强毒伤和毒爆中的毒素伤害 | 15% / 30% / 45% |
+| 逐光 | 提高穿透的追加伤害 | 10% / 20% / 30% |
+| 潮歌 | 额外缩短邻格队友冷却 | 0.02 / 0.04 / 0.06 秒 |
+| 夜鸦 | 延长标记 | 0.4 / 0.8 / 1.2 秒 |
+| 城心 | 从第二波起额外补充晶石 | 每波 1 / 2 / 3 枚 |
 
 ## 曜沙古城
 

@@ -1,6 +1,8 @@
 extends RefCounted
 const Campaign = preload("res://core/campaign.gd")
 const Stars = preload("res://core/constellations.gd")
+const Marks = preload("res://core/engravings.gd")
+var marks:=Marks.blank()
 const Pacts = preload("res://core/oaths.gd")
 var oaths := 0
 var sigils := [0,0,0]
@@ -83,6 +85,12 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT
 	for i in [0,1,2,4]:
 		board[i] = new_unit(lineup[0 if i==4 else i])
 	refill()
+
+func inscribed(id: int) -> float:
+	return Marks.bonus(marks,id)
+
+func added_power(id: int) -> float:
+	return 1.0+.01*inscribed(id)
 
 func starred(id: int) -> bool:
 	return Stars.selected(tactics.hero,sigils,id)
@@ -284,14 +292,14 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 	match kind:
 		1:
 			f.burn = 2.0
-			f.fire = maxf(f.fire,power*0.10)
+			f.fire = maxf(f.fire,power*0.10*added_power(1))
 		2:
-			f.chill = (2.4 if tactics.hero==1 else 1.6)*cold_mod
+			f.chill = (2.4 if tactics.hero==1 else 1.6)*cold_mod+inscribed(2)
 		4:
-			f.armor = 2.0
+			f.armor = maxf(f.armor,2.0+inscribed(4))
 		5:
 			f.venom = 2.5
-			f.poison = maxf(f.poison,power*0.32)
+			f.poison = maxf(f.poison,power*0.32*added_power(5))
 	var multiplier: float = C.GUARDS[kind].vs[f.kind]
 	damage(f,value,kind,1 if multiplier>=1.4 else (-1 if multiplier<.7 else 0))
 
@@ -403,12 +411,16 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	strike(target,k,power)
 	if elite:
 		if k==1:
-			target.fire = maxf(target.fire,power*.20)
+			target.fire = maxf(target.fire,power*.20*added_power(1))
 		elif k==2 and unit.casts%3==0:
 			target.stun = maxf(target.stun,.32 if C.boss(target.kind) else .85)
 		elif k==5:
-			target.poison = maxf(target.poison,power*.512)
+			target.poison = maxf(target.poison,power*.512*added_power(5))
 	match k:
+		0:
+			if marks[0] and unit.casts%4==0 and target.hp>0:
+				strike(target,0,power*inscribed(0)*.01)
+				emit({"type":"echo","slot":index,"kind":0,"star":unit.star,"lane":target.lane,"p":target.p})
 		6: pierce(target,power,elite)
 		7: inspire(index,elite)
 		8:
@@ -417,7 +429,7 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 				var amount := .28 if elite else .18
 				if target.mark<=0 or target.exposed<=amount:
 					target.exposed=amount
-					target.mark=2.4
+					target.mark=2.4+inscribed(8)
 	if k not in [1,3,4]:
 		return
 	var jumps := 0
@@ -426,7 +438,7 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 			continue
 		if k == 3 and absf(other.p-target.p) < 320:
 			emit({"type":"arc","x":target.lane,"y":target.p,"lane":other.lane,"p":other.p,"kind":k})
-			strike(other,k,power*(0.88 if tactics.has(11) else 0.60))
+			strike(other,k,power*(0.88 if tactics.has(11) else 0.60)*added_power(3))
 			jumps += 1
 			if jumps >= (4 if tactics.has(11) else 2)+int(elite):
 				break
@@ -443,7 +455,7 @@ func pierce(target: Dictionary,power: float,elite: bool) -> void:
 	for i in range(mini(2,behind.size())):
 		var other: Dictionary = behind[i]
 		emit({"type":"pierce","lane":other.lane,"p":other.p,"y":origin,"kind":6})
-		strike(other,6,power*(.82 if elite else .58))
+		strike(other,6,power*(.82 if elite else .58)*added_power(6))
 		origin=other.p
 
 func inspire(index: int,elite: bool) -> void:
@@ -453,7 +465,7 @@ func inspire(index: int,elite: bool) -> void:
 		var ally = board[near]
 		if ally==null or ally.kind==7 or ally.cd<=0:
 			continue
-		ally.cd=maxf(0,ally.cd-(.23 if elite else .14))
+		ally.cd=maxf(0,ally.cd-(.23 if elite else .14)-inscribed(7))
 		emit({"type":"inspire","slot":index,"other":near,"kind":7})
 
 func collect_dead() -> void:
@@ -560,6 +572,7 @@ func advance_wave():
 		gate = mini(gate+1,max_gate)
 	wave += 1
 	mana += 42 if kind==Trials.Kind.RUSH else (4 if mission==7 else 10)
+	mana += int(inscribed(Marks.KEEP))
 	start_wave()
 
 func skill() -> bool:

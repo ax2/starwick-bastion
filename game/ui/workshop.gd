@@ -36,7 +36,8 @@ func workshop(cy: float):
 		button("training_page",Rect2(418,y+946,233,75),"前页   2 / 2" if training_page else "后页   1 / 2","mint",24)
 	else:
 		label(info,360,y+994,23,TEAL,604)
-	button("back",Rect2(76,y+1031,568,74),"返回主城","blue",28)
+	button("back",Rect2(69,y+1031,252,74),"返回主城","blue",26)
+	button("marks",Rect2(335,y+1031,318,74),"守卫刻印","mint",26,2)
 
 func upgrade_row(y: float,i: int,spacing: float):
 	var is_talent := section==4

@@ -21,8 +21,7 @@ func oath_menu(cy: float):
 	var y:=cy-587
 	panel(Rect2(21,y,678,1174),Color("0b1837"),GOLD,32,3)
 	label("星 火 誓 约",220,y+60,41,GOLD,375)
-	icon(2,468,y+64,54)
-	label("印记 %d / %d"%[Pacts.total(profile.p.honors),Pacts.Map.max_stars()],561,y+63,24,CREAM,171)
+	button("marks",Rect2(381,y+24,276,80),"刻印  %d / %d"%[Pacts.total(profile.p.honors),Pacts.Map.max_stars()],"mint",25,2)
 	var active:=Pacts.tier(pact_mask)
 	var cleared:=Pacts.tier(profile.p.honors[pact_level])
 	var available:=Pacts.unlocked(profile.p,pact_level)

@@ -6,7 +6,7 @@ const Game = preload("res://core/battle.gd")
 const INTS = ["kind","oaths","start_day","mission","wave","gate","max_gate","mana","summons","merges",
 	"kills","leaks","ordinal","interrupted","talent","depth"]
 const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","pulse_mod","energy_mod"]
-const ARRAYS = ["board","bag","lineup","mastery","reactions","blocked","hits_by_kind","escapes","routes","sigils"]
+const ARRAYS = ["board","bag","lineup","mastery","marks","reactions","blocked","hits_by_kind","escapes","routes","sigils"]
 
 static func capture(g) -> String:
 	if g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
@@ -62,6 +62,8 @@ static func valid(data: Dictionary) -> bool:
 				return false
 	elif data.get("routes")!=[] or (data.kind!=1 and data.wave>(3 if data.kind==2 else 5)):
 		return false
+	if not Game.Marks.valid(data.get("marks"),0 if data.kind==Game.Trials.Kind.DAILY else Game.Campaign.max_stars()):
+		return false
 	if not Game.DamageLog.valid(data.get("audit")):
 		return false
 	if not Game.C.valid_lineup(data.get("lineup")):
@@ -104,6 +106,8 @@ static func restore(raw: String):
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
 	if data is Dictionary and data.get("schema")==1:
+		if not data.has("marks"):
+			data.marks=Game.Marks.blank()
 		if not data.has("oaths"):
 			data.oaths=0
 		if not data.has("sigils"):

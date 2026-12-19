@@ -199,7 +199,34 @@ func check():
 	await formation_check()
 	await defense_case()
 	await oath_case()
+	await mark_case()
 	quit()
+
+func mark_case():
+	app.dispatch("pact_prev")
+	app.dispatch("marks")
+	await save_frame("runes")
+	for i in range(2):
+		app.dispatch("add_mark")
+	await save_frame("runes_rank")
+	app.dispatch("save_marks")
+	app.dispatch("back")
+	app.dispatch("battle")
+	await save_frame("rune_field")
+	app.home()
+	# Controlled max-rank preview, independent of the preceding earned marks.
+	var complete=app.profile.fresh()
+	complete.stars.fill(3)
+	complete.honors.fill(7)
+	complete.marks.fill(3)
+	if not app.profile.commit(complete):
+		push_error("Failed to prepare max rank preview")
+	app.dispatch("workshop")
+	app.dispatch("marks")
+	app.dispatch("engrave7")
+	await save_frame("runes_max")
+	app.dispatch("engrave9")
+	await save_frame("keep_max")
 
 func oath_case():
 	app.home()
