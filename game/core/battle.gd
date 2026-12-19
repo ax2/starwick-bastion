@@ -6,6 +6,7 @@ var start_day := 0
 var mission := 0
 var contract: Array
 var reward_claimed := false
+var focus_id := -1
 var mastery := [1,1,1,1,1,1]
 var power_mod := 1.0
 var speed_mod := 1.0
@@ -71,7 +72,7 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0) -> void:
 	refill()
 
 func new_unit(kind: int, star := 1) -> Dictionary:
-	return {"kind":kind,"star":star,"cd":0.0,"kick":0.0}
+	return {"kind":kind,"star":star,"cd":0.0,"kick":0.0,"casts":0}
 
 func emit(fx: Dictionary) -> void:
 	if record_fx:
@@ -287,6 +288,15 @@ func boss_action(f: Dictionary) -> void:
 			blocked[lane] = 3.0
 	emit({"type":"breach","lane":lane})
 
+func focus(id: int) -> bool:
+	if state!="live":
+		return false
+	for f in foes:
+		if f.id==id and f.hp>0:
+			focus_id = -1 if focus_id==id else id
+			return true
+	return false
+
 func aim(index: int) -> Dictionary:
 	var lane := index%3
 	var reach: float = 176.0 + floor(index/3.0)*55.0
@@ -300,6 +310,8 @@ func aim(index: int) -> Dictionary:
 		var gap: int = absi(f.lane-lane)
 		if f.p < reach + gap*174.0:
 			continue
+		if f.id==focus_id:
+			return f
 		var score: float = f.p - gap*360.0
 		if score > highest:
 			highest = score
@@ -311,13 +323,24 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	var def = C.GUARDS[k]
 	unit.cd = def.delay/(tactics.attack_factor()*speed_mod)
 	unit.kick = 0.2
+	unit.casts += 1
+	var elite: bool = unit.star>=3
 	var power: float = def.damage*C.RANK_POWER[unit.star]
-	power *= tactics.attack_power(unit.star,index%3!=target.lane)
+	power *= tactics.attack_power(unit.star,index%3!=target.lane and unit.star<CAP)
+	if elite and k==0 and target.hp<target.full*.30:
+		power *= 1.5
 	power *= (1+(mastery[k]-1)*.025)*power_mod
 	if index<3 and talent==1:
 		power *= 1.18
 	emit({"type":"shot","slot":index,"kind":k,"lane":target.lane,"p":target.p})
 	strike(target,k,power)
+	if elite:
+		if k==1:
+			target.fire = maxf(target.fire,power*.20)
+		elif k==2 and unit.casts%3==0:
+			target.stun = maxf(target.stun,.32 if target.kind>=6 else .85)
+		elif k==5:
+			target.poison = maxf(target.poison,power*.512)
 	if k not in [1,3,4]:
 		return
 	var jumps := 0
@@ -328,15 +351,17 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 			emit({"type":"arc","x":target.lane,"y":target.p,"lane":other.lane,"p":other.p,"kind":k})
 			strike(other,k,power*(0.88 if tactics.has(11) else 0.60))
 			jumps += 1
-			if jumps >= (4 if tactics.has(11) else 2):
+			if jumps >= (4 if tactics.has(11) else 2)+int(elite):
 				break
-		elif k != 3 and target.lane == other.lane and absf(other.p-target.p)<170:
+		elif k != 3 and target.lane == other.lane and absf(other.p-target.p)<(281 if elite and k==4 else 170):
 			strike(other,k,power*0.55)
 
 func collect_dead() -> void:
 	for i in range(foes.size()-1,-1,-1):
 		var f = foes[i]
 		if f.hp <= 0:
+			if focus_id==f.id:
+				focus_id = -1
 			if f.kind>=6:
 				cast_lane = -1
 				boss_type = -1
@@ -484,6 +509,8 @@ func tick() -> void:
 	for i in range(foes.size()-1,-1,-1):
 		var f = foes[i]
 		if f.p >= 1000:
+			if focus_id==f.id:
+				focus_id = -1
 			gate = maxi(0,gate-C.FOES[f.kind].hit)
 			if f.kind>=6:
 				cast_lane = -1

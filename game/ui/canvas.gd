@@ -6,6 +6,8 @@ const SKY = preload("res://art/citadel.png")
 const ROAD = preload("res://art/pass.png")
 const FROZEN = preload("res://art/glacier.png")
 const LAVA = preload("res://art/caldera.png")
+const ASCENDED = preload("res://art/ascended.png")
+const PORTRAITS = preload("res://art/portraits.png")
 const FRIEND = preload("res://art/guard.png")
 const RIFT = preload("res://art/rift.png")
 const ITEMS = preload("res://art/relics.png")
@@ -18,6 +20,8 @@ const TEAL = Color("82f8e0")
 const RED = Color("ff9790")
 const EDGE = Color("50658c")
 const CUTS = {
+	"portrait":[[0,724,1448,2172],[0,724]],
+	"elite":[[0,502,1024,1536],[0,512,1024]],
 	"guard":[[0,410,836,1254],[0,410,811,1254]],
 	"rift":[[0,419,827,1254],[0,398,814,1254]],
 	"item":[[0,315,628,943,1254],[0,312,625,917,1254]]
@@ -131,7 +135,7 @@ func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 			rect.position.x = [0,311,627,924][col]
 			rect.size.x = [311,316,297,330][col]
 		var atlas := AtlasTexture.new()
-		atlas.atlas = {"guard":FRIEND,"rift":RIFT,"item":ITEMS}[group]
+		atlas.atlas = {"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
 		atlas.region = rect
 		atlas.filter_clip = true
 		sprites[key] = atlas
@@ -205,6 +209,14 @@ func sky():
 			var a := .55+.44*sin(i*27+t*1.6)
 			glow(p,14,Color(1,.75,.17,a*.6))
 			mark(p,3.5+a*2,Color(1,.93,.67,a))
+		for j in range(3):
+			var cycle := fposmod(t*.15+.33*j,1.0)
+			if cycle<.29:
+				var v := cycle/.29
+				var end := Vector2(-72+j*237+320*v,25+j*47+v*171)
+				var light := sin(v*PI)
+				draw_line(end-Vector2(80,43),end,Color(1,.82,.48,light*.48),2,true)
+				mark(end,6,Color(1,.88,.53,light))
 		glow(Vector2(368,(h+bleed)*.241-bleed),80+16*sin(t*2),Color(1,.82,.3,.44))
 
 func veil():

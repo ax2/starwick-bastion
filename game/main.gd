@@ -16,6 +16,7 @@ var region := 0
 var hero := 0
 var auto_skill := false
 var book_tab := 0
+var show_elite := false
 var result_stars := 0
 
 func _ready():
@@ -128,7 +129,7 @@ func _draw():
 
 func draw_home():
 	sky()
-	var ty := h*.132 - minf(32,position.y/scale.y*.42)
+	var ty := h*.116 - minf(30,position.y/scale.y*.35)
 	panel(Rect2(19,24,267,65),Color("061531d9"),Color("6985aa"),26)
 	icon(0,54,56,48)
 	label(str(profile.p.gold),123,56,27,GOLD,100)
@@ -138,6 +139,11 @@ func draw_home():
 	button("settings",Rect2(614,28,81,82),"","dark")
 	icon(12,655,66,51)
 	var y := h-318
+	var hero_pos := Vector2(155,y-156)
+	glow(hero_pos,176,Color("ffc26b77"))
+	sprite("portrait",hero,hero_pos,220)
+	var portrait_hitbox := Rect2(hero_pos-Vector2(105,105),Vector2(210,198))
+	interactive("hero_open",portrait_hitbox)
 	panel(Rect2(72,y-52,576,230),Color("08182bea"),Color("c7a05c"),30,3)
 	var d = Campaign.LEVELS[current_stage]
 	label(Campaign.index_label(current_stage)+"   "+d[0],360,y,30,CREAM,357)
@@ -153,7 +159,7 @@ func draw_home():
 		button(actions[i],Rect2(x,h-134,130,115),"","blue" if i<3 else "dark")
 		icon([13,15,12,7,6][i],x+65,h-99,52)
 		label(["英雄","战役","工坊","集市","图鉴"][i],x+65,h-56,24,CREAM,114,3)
-	sprite("guard",6+hero,Vector2(121,h-437),143)
+	label(Tactics.HEROES[hero].name+"  Lv.%d"%profile.p.leaders[hero],hero_pos.x,hero_pos.y+73,24,CREAM,192,6)
 	if profile.p.stock[0]==0:
 		mark(Vector2(549,h-120),15,GOLD)
 	if profile.p.equipped:
@@ -292,7 +298,7 @@ func hero_menu(cy: float):
 		interactive("hero"+str(i),r)
 		panel(r,Color("273f6a") if chosen else Color("172e50"),GOLD if chosen else EDGE,23,3)
 		glow(Vector2(145,at-12),109,Color(Color(data.color),.32))
-		sprite("guard",6+i,Vector2(147,at-13),148)
+		sprite("portrait",i,Vector2(147,at-17),153)
 		label("已出战" if chosen else "选用",149,at+74,23,TEAL if chosen else BLUE)
 		label(data.name+" Lv.%d   ·   "%profile.p.leaders[i]+data.title,433,at-59,29,Color(data.color),378)
 		label(data.passive,433,at-12,22,BLUE,394)
@@ -346,23 +352,34 @@ func guide(cy: float):
 		panel(Rect2(65,v-53,590,106),Color("1c3257"),Color("36527b"),18)
 		var k := i+6 if book_tab==2 else i
 		var d = C.GUARDS[k] if book_tab==0 else C.FOES[k]
-		sprite("guard" if book_tab==0 else "rift",k,Vector2(133,v),97)
+		var evolved := book_tab==0 and show_elite
+		var sheet := "elite" if evolved else ("guard" if book_tab==0 else "rift")
+		sprite(sheet,k,Vector2(133,v),97)
 		var subtitle: String = d.role if book_tab==0 else "弱点  ·  "+C.GUARDS[d.weak].name
 		label(d.name,284,v-20,28,GOLD,190)
 		label(subtitle,493,v-20,23,TEAL,236)
-		label(d.hint,392,v+22,23,CREAM,395)
+		label(C.ELITE[k] if evolved else d.hint,392,v+22,23,CREAM,430)
 	if book_tab==2:
 		label("预警时在红色列合成可打断施法",360,y+660,27,RED)
 		label("读条时削去 34% 最大生命也可打断",360,y+716,25,CREAM)
-	button("back",Rect2(91,y+947,538,85),"返回","blue")
+	if book_tab==0:
+		button("evolution",Rect2(60,y+932,318,85),"一星守卫" if show_elite else "三星进阶","mint",26)
+		button("back",Rect2(392,y+932,264,85),"返回","blue")
+		label("五星可全威力跨列支援",360,y+1040,21,GOLD)
+	else:
+		button("back",Rect2(91,y+947,538,85),"返回","blue")
 
 func open_info(name: String):
 	previous = modal
 	modal = name
 	if name=="guide":
 		book_tab = 0
+		show_elite = false
 
 func dispatch(key: String):
+	# Discard the previous screen's hit regions even if the next input arrives before _draw.
+	hot.clear()
+	queue_redraw()
 	match key:
 		"battle": new_battle()
 		"prev": select_stage(((region+2)%3)*5)
@@ -400,6 +417,8 @@ func dispatch(key: String):
 			page=0
 			quote={}
 			open_info("market")
+		"hero_open": open_info("heroes")
+		"evolution": show_elite = not show_elite
 		"guide","settings","help","heroes","workshop": open_info(key)
 		"auto":
 			auto_skill = not auto_skill
@@ -461,6 +480,8 @@ func try_summon(idx: int):
 		notify_player("阵地已满，合成或回收守卫" if not game.board.has(null) else "晶石不足，击退敌人可获得晶石",board_y-90)
 
 func go_back():
+	hot.clear()
+	queue_redraw()
 	cancel_pointer()
 	if modal=="draft":
 		return
@@ -527,6 +548,9 @@ func pointer_action(p: Vector2,id: int,action: int):
 		var dst := slot_at(p)
 		if dst<0:
 			selected = -1
+			if not moved and p.distance_to(pin)<35 and p.y>106 and p.y<board_y and game.state=="live":
+				if game.focus(target_at(p)):
+					audio.play("select")
 		elif moved:
 			game.move(src,dst)
 			selected = -1

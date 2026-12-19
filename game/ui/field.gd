@@ -110,6 +110,49 @@ func flare(pos: Vector2,ratio: float,radius: float,c: Color):
 			var point := pos+Vector2.UP.rotated(j*TAU/11+ratio*.4)*radius*(.1+ratio)*(.68+.25*sin(j*80))
 			mark(point,2+8*alpha,Color(c.lightened(.45),alpha))
 
+func motes():
+	if not theme_fx:
+		return
+	var region: int = game.region
+	var rising := -1 if region==2 else 1
+	var span := board_y-128
+	for j in range(24):
+		var p := Vector2(fposmod(j*97.4+sin(t*.8+j)*18,720),112+fposmod(109.0*j+t*(24+6*(j%6))*rising,span))
+		var size := 2.4+1.5*sin(j+t*2)
+		match region:
+			0:
+				if p.x<115 or p.x>605:
+					mark(p,size*1.9,Color("ffeb96e0"))
+					glow(p,18,Color("ffda6757"))
+				else:
+					draw_line(p,p+Vector2(6,4),Color("ffe49096"),size,true)
+			1:
+				mark(p,size*1.4,Color("c1edffd8"))
+				draw_circle(p,size*.65,Color("ffffffdf"))
+			2:
+				glow(p,17,Color("ff77009f"))
+				draw_line(p,p+Vector2(-3,6),Color("ffce63d3"),size,true)
+
+func targeting(f):
+	var p := track(f.lane,f.p)
+	var outer := 77.0 if f.kind>=6 else 58.0
+	for j in range(4):
+		var angle := j*PI/2+t*1.8
+		draw_arc(p,outer,angle,angle+.86,12,INK,8,true)
+		draw_arc(p,outer,angle,angle+.86,12,GOLD,4,true)
+		gem(p+Vector2.RIGHT.rotated(angle+.43)*outer,7,GOLD)
+	label("集火",p.x,p.y+outer+15,24,GOLD,108,5)
+
+func target_at(p: Vector2) -> int:
+	var nearest := -1
+	var best := INF
+	for f in game.foes:
+		var dist := p.distance_to(track(f.lane,f.p))
+		if dist<best and dist<(94 if f.kind>=6 else 75):
+			nearest = f.id
+			best = dist
+	return nearest
+
 func effects():
 	for e in fx:
 		var a: float = e.age/e.life
@@ -194,10 +237,14 @@ func hero_burst(which: int,a: float):
 		for j in range(17):
 			mark(center+Vector2.RIGHT.rotated(j*TAU/17+a)*radius,16*(1-a),Color.WHITE)
 	if a<.78:
-		var p := center+Vector2(0,65-a*85)
-		panel(Rect2(p.x-185,p.y-45,370,90),Color("0c193de6"),color,40)
-		sprite("guard",6+which,p-Vector2(104,7),124)
-		label(def.skill,p.x+50,p.y,46,color,220,5)
+		var p := center+Vector2(0,32)
+		var slide: float = 1.0-pow(1.0-minf(1.0,a*7),3.0)
+		var x: float = p.x-117-255*(1-slide)
+		panel(Rect2(p.x-258,p.y-55,516,121),Color("0c193df1"),color,39)
+		draw_line(Vector2(8,p.y+65),Vector2(712,p.y+65),color,3,true)
+		sprite("portrait",which,Vector2(x,p.y-52),232)
+		label(def.title+"   ·   "+def.name,p.x+116,p.y-23,22,CREAM,248,3)
+		label(def.skill,p.x+116,p.y+22,49,color,220,5)
 
 func monster(f):
 	var p := track(f.lane,f.p)
@@ -269,7 +316,12 @@ func battlement():
 			continue
 		var lift: float = (u.kick*45 if u.kick>0 else 0)+sin(t*3+i)*2
 		glow(p,52+u.star*5,Color(color,.55))
-		sprite("guard",u.kind,p+Vector2(0,-4-lift),89+u.star*4)
+		if u.star==5:
+			for j in range(8):
+				var ang := t+j*PI*.25
+				var arm := Vector2(cos(ang)*70,sin(ang)*40)
+				draw_line(p+arm*.65,p+arm,Color("ffc460aa"),5,true)
+		sprite("elite" if u.star>=3 else "guard",u.kind,p+Vector2(0,-4-lift),89+u.star*4)
 		var grade := Color(C.RANK_COLOR[u.star])
 		gem(p+Vector2(-67,-28),19,INK)
 		gem(p+Vector2(-67,-28),16,grade)
@@ -304,11 +356,12 @@ func commands():
 	if selected>=0 and game.board[selected]!=null:
 		var u = game.board[selected]
 		var data = C.GUARDS[u.kind]
-		label("%s  %d 星    %s"%[data.name,u.star,data.hint],360,y+32,24,Color(data.color),655)
+		label("%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint],360,y+32,24,Color(data.color),655)
 	elif game.merges==0:
 		label("拖动同星同伴合成   ·   也可依次点选",360,y+31,24,GOLD,660)
 	else:
-		label("点击空位召唤   ·   拖动不同守卫可换位",360,y+31,23,BLUE,661)
+		var clue := "点选敌军集中火力   ·   再点一次取消" if floori(t/5.0)%2==1 else "点击空位召唤   ·   拖动不同守卫可换位"
+		label(clue,360,y+31,23,BLUE,661)
 	icon(1,54,y+109,54)
 	label(str(game.mana),128,y+107,35,TEAL,84)
 	button("summon",Rect2(185,y+62,282,94),"       召唤   %d"%game.price(),"gold" if game.mana>=game.price() else "off",31)
@@ -358,6 +411,7 @@ func warning_bar():
 func draw_field():
 	var road := Rect2(0,0,720,board_y+16)
 	draw_texture_rect([ROAD,FROZEN,LAVA][game.region],road,false)
+	motes()
 	hazard()
 	for x in [264,456]:
 		draw_dashed_line(Vector2(x,120),Vector2(x,board_y-35),Color("e6f5ff45"),2,13)
@@ -367,6 +421,11 @@ func draw_field():
 		gem(p,8,GOLD)
 	for f in game.foes:
 		monster(f)
+	if game.focus_id>=0:
+		for f in game.foes:
+			if f.id==game.focus_id:
+				targeting(f)
+				break
 	battlement()
 	for lane in range(3):
 		if game.blocked[lane]>0:
@@ -386,7 +445,7 @@ func draw_field():
 		label(msg,360,board_y*.48+35,31,RED if boss else GOLD)
 	if drag>=0 and dragging and game.board[drag]!=null:
 		glow(pointer,100,GOLD)
-		sprite("guard",game.board[drag].kind,pointer-Vector2(0,28),133)
+		sprite("elite" if game.board[drag].star>=3 else "guard",game.board[drag].kind,pointer-Vector2(0,28),133)
 
 func draw_forecast():
 	var y := board_y*.52

@@ -50,6 +50,13 @@ func check():
 	for i in range(115):
 		app._process(1.0/30)
 	await save_frame("fight")
+	if app.game.foes:
+		var f = app.game.foes[0]
+		var location = app.track(f.lane,f.p)
+		app.pointer_action(location,1,1)
+		app.pointer_action(location,1,-1)
+		await save_frame("target")
+		app.game.focus_id = -1
 	app.game.move(4,0)
 	app._process(.02)
 	for i in range(5):
@@ -58,6 +65,8 @@ func check():
 	app.dispatch("pause")
 	app.dispatch("guide")
 	await save_frame("guide")
+	app.dispatch("evolution")
+	await save_frame("elite")
 	app.dispatch("back")
 	app.dispatch("resume")
 	for i in range(3000):

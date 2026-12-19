@@ -32,6 +32,8 @@ func run():
 	app.set_process(false)
 	await tap("guide")
 	expect(app.modal=="guide","guide open")
+	await tap("evolution")
+	expect(app.show_elite,"evolution tab")
 	await tap("book1")
 	expect(app.book_tab==1,"enemy book")
 	await tap("back")
