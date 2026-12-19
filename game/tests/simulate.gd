@@ -20,13 +20,16 @@ func run_sim(n: int, cadence: int, region := 0) -> Array:
 	var g = Game.new(n,region)
 	g.record_fx = false
 	g.start()
+	g.tactics.automatic = cadence>0
 	for i in range(6000):
 		if cadence > 0 and i%cadence == 0:
 			act(g)
+		if g.state=="draft":
+			g.choose(0)
 		g.tick()
-		if g.state != "live":
+		if g.state not in ["live","draft"]:
 			break
-	return [g.state, g.gate,g.wave,g.kills,g.merges,roundi(g.elapsed)]
+	return [g.state, g.gate,g.wave,g.kills,g.merges, g.gate==g.max_gate,roundi(g.elapsed)]
 
 func _init():
 	for area in range(3):
@@ -40,7 +43,7 @@ func _init():
 				if r[0]=="won":
 					wins+=1
 				gate += r[1]
-				if r[1]==10:
+				if r[5]:
 					perfect+=1
 				sec += r[-1]
 			print("area=",area," cadence=",interval," wins=",wins,"/20 perfect=",perfect," mean gate=",gate/20.0," time=",sec/20.0)

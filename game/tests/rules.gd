@@ -85,6 +85,22 @@ func _init():
 		var warning: int = b.cast_lane
 		b.cast_left=0.01
 		b.boss_action(boss)
-		expect([b.gate==8,b.foes.size()==4,b.blocked[warning]>0][k],"boss cast")
+		expect([b.gate==b.max_gate-2,b.foes.size()==4,b.blocked[warning]>0][k],"boss cast")
+	for hero in range(3):
+		b = Sim.new(1,0,hero)
+		b.start()
+		b.tactics.energy = 100
+		expect(not b.skill(),"no empty casts")
+		var pawn = b.spawn(1,0)
+		expect(b.skill() and b.tactics.energy<5,"active")
+		expect([pawn.hp<=0,pawn.stun>=3,b.tactics.buff>0][hero],"three distinct skills")
+		b.wave = 2
+		b.finish_wave()
+		var picks = b.tactics.offered
+		expect(b.state=="draft" and picks.size()==3 and picks[0]!=picks[1],"offer three")
+		var old_time = b.elapsed
+		b.tick()
+		expect(b.elapsed==old_time and not b.choose(3),"draft freeze and bounds")
+		expect(b.choose(0) and not b.choose(0) and b.tactics.earned.size()==1 and b.wave==3,"choose once")
 	print("RULES ",checked," checks, ",broken," failures")
 	quit(int(broken>0))

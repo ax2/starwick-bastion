@@ -1,5 +1,6 @@
 extends "res://ui/canvas.gd"
 const Game = preload("res://core/battle.gd")
+const Tactics = preload("res://core/tactics.gd")
 const Sounds = preload("res://ui/sound.gd")
 var audio := Sounds.new()
 var game
@@ -57,6 +58,11 @@ func process_effects(delta: float):
 					shake = 3.5
 					if OS.has_feature("mobile"):
 						Input.vibrate_handheld(35)
+			"hero":
+				audio.play("skill")
+				e.life = 1.1
+				if rumble:
+					shake = 5
 			"reaction":
 				e.life = .69
 				audio.play("deploy")
@@ -143,6 +149,8 @@ func effects():
 					mark(p,(1-a)*23,Color.WHITE)
 				if show_damage:
 					label(str(e.amount),p.x+sin(e.id*42)*30,p.y-16-48*a,29 if e.amount>=40 else 23,Color(c.lightened(.16),1-a*a),103,5)
+			"hero":
+				hero_burst(e.hero,a)
 			"reaction":
 				var p := track(e.lane,e.p)
 				flare(p,a,97,c)
@@ -157,6 +165,39 @@ func effects():
 			"breach":
 				draw_rect(Rect2(0,0,720,h),Color(.95,.15,.1,(1.0-a)*.32))
 				flare(track(e.lane,1000),a,100,RED)
+
+func hero_burst(which: int,a: float):
+	var def = Tactics.HEROES[which]
+	var color := Color(def.color)
+	var center := Vector2(360,(board_y+110)*.5)
+	var radius := (board_y-100)*.72*a
+	if theme_fx:
+		draw_rect(Rect2(0,101,720,board_y-100),Color(color,.2*(1-a)))
+		for i in range(3):
+			var pos := track(i,1000*(1-minf(1,a*1.5)))
+			glow(pos,186,Color(color,1-a))
+			match which:
+				0:
+					var tip_at_y := Vector2(pos.x+52*sin(6*a),pos.y)
+					draw_line(tip_at_y,track(i,1000),Color(color,(1-a)*.72),22,true)
+					draw_line(tip_at_y,track(i,1000),Color(1,1,1,1-a),6,true)
+					mark(tip_at_y,52,Color.WHITE)
+				1:
+					for j in range(8):
+						var ang := j*PI*.25+a
+						var p := center+Vector2.UP.rotated(ang)*(radius+i*55)
+						draw_line(center,p,Color(color,(1-a)*.65),5,true)
+						gem(p,28*(1-a),Color.WHITE)
+				2:
+					lightning(rowpos(i),pos,color,a)
+		draw_arc(center,maxf(1,radius),0,TAU,72,Color(color,(1-a)*.67),8,true)
+		for j in range(17):
+			mark(center+Vector2.RIGHT.rotated(j*TAU/17+a)*radius,16*(1-a),Color.WHITE)
+	if a<.78:
+		var p := center+Vector2(0,65-a*85)
+		panel(Rect2(p.x-185,p.y-45,370,90),Color("0c193de6"),color,40)
+		sprite("guard",6+which,p-Vector2(104,7),124)
+		label(def.skill,p.x+50,p.y,46,color,220,5)
 
 func monster(f):
 	var p := track(f.lane,f.p)
@@ -277,7 +318,18 @@ func commands():
 	elif game.state=="ready":
 		button("start",Rect2(480,y+62,214,94),"迎战","mint",32)
 	else:
-		button("guide",Rect2(480,y+62,214,94),"图鉴","blue",29,6)
+		var kit = game.tactics
+		var ready: bool = kit.energy>=100.0
+		var data = Tactics.HEROES[kit.hero]
+		button("skill",Rect2(480,y+62,214,94),"","gold" if ready else "blue")
+		sprite("guard",6+kit.hero,Vector2(526,y+103),79)
+		var msg: String = data.skill if ready else "%d%%"%int(kit.energy)
+		label(msg,619,y+96,28,INK if ready else CREAM,120)
+		meter(Rect2(566,y+120,102,14),kit.energy/100.0,TEAL)
+		if ready:
+			mark(Vector2(688,y+67),13+3*sin(t*5),GOLD)
+		if kit.buff>0:
+			label("超载 %.1f"%kit.buff,610,y+145,20,GOLD,132,3)
 
 func hazard():
 	if game.cast_lane < 0:

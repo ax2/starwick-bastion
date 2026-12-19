@@ -1,5 +1,7 @@
 extends RefCounted
 const C = preload("res://core/catalog.gd")
+const Tactics = preload("res://core/tactics.gd")
+var tactics: Tactics
 const DT = 1.0 / 30.0
 const CAP = 5
 var rng := RandomNumberGenerator.new()
@@ -37,7 +39,11 @@ var boss_type := -1
 var cluster_lane := 0
 var record_fx := true
 
-func _init(seed_value := 1, place := 0) -> void:
+func _init(seed_value := 1, place := 0, hero := 0) -> void:
+	tactics = Tactics.new(seed_value,hero)
+	if hero==0:
+		max_gate += 2
+		gate = max_gate
 	region = place
 	rng.seed = seed_value
 	board.resize(9)
@@ -133,13 +139,16 @@ func move(a: int, b: int) -> bool:
 	unit.cd = 0.0
 	board[b] = unit
 	merges += 1
+	tactics.add_energy(15 if tactics.has(4) else 5)
+	if tactics.hero==2:
+		mana += 3
 	if cast_lane==b%3:
 		stop_cast()
 	blocked[b%3] = 0.0
 	emit({"type":"merge","slot":b,"kind":unit.kind,"amount":unit.star})
 	for f in foes:
 		if f.lane == b%3 and f.hp > 0:
-			strike(f,unit.kind,38.0*C.RANK_POWER[unit.star])
+			strike(f,unit.kind,(76.0 if tactics.has(4) else 38.0)*C.RANK_POWER[unit.star])
 	collect_dead()
 	return true
 
@@ -168,6 +177,10 @@ func damage(f: Dictionary, amount: float, kind: int) -> void:
 
 func strike(f: Dictionary, kind: int, power: float) -> void:
 	var value: float = power * C.GUARDS[kind].vs[f.kind]
+	if f.kind>=6 and tactics.has(7):
+		value *= 1.55
+	if f.chill>0 and tactics.has(8):
+		value *= 1.5
 	if f.armor > 0:
 		value *= 1.28
 	if f.combo<=0:
@@ -196,7 +209,7 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 			f.burn = 2.0
 			f.fire = maxf(f.fire,power*0.10)
 		2:
-			f.chill = 1.6
+			f.chill = 2.4 if tactics.hero==1 else 1.6
 		4:
 			f.armor = 2.0
 		5:
@@ -265,11 +278,10 @@ func aim(index: int) -> Dictionary:
 func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	var k: int = unit.kind
 	var def = C.GUARDS[k]
-	unit.cd = def.delay
+	unit.cd = def.delay/tactics.attack_factor()
 	unit.kick = 0.2
 	var power: float = def.damage*C.RANK_POWER[unit.star]
-	if index % 3 != target.lane:
-		power *= 0.60
+	power *= tactics.attack_power(unit.star,index%3!=target.lane)
 	emit({"type":"shot","slot":index,"kind":k,"lane":target.lane,"p":target.p})
 	strike(target,k,power)
 	if k not in [1,3,4]:
@@ -280,9 +292,9 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 			continue
 		if k == 3 and absf(other.p-target.p) < 320:
 			emit({"type":"arc","x":target.lane,"y":target.p,"lane":other.lane,"p":other.p,"kind":k})
-			strike(other,k,power*0.6)
+			strike(other,k,power*(0.88 if tactics.has(11) else 0.60))
 			jumps += 1
-			if jumps == 2:
+			if jumps >= (4 if tactics.has(11) else 2):
 				break
 		elif k != 3 and target.lane == other.lane and absf(other.p-target.p)<170:
 			strike(other,k,power*0.55)
@@ -295,6 +307,8 @@ func collect_dead() -> void:
 				cast_lane = -1
 				boss_type = -1
 			kills += 1
+			tactics.add_energy(1.55)
+			mana += int(tactics.has(5))
 			mana += 3 if f.kind < 3 else 5
 			emit({"type":"kill","lane":f.lane,"p":f.p,"kind":f.kind})
 			foes.remove_at(i)
@@ -336,14 +350,61 @@ func finish_wave() -> void:
 	if wave >= total:
 		state = "won"
 		return
+	if wave%2==0:
+		tactics.offer()
+		if not tactics.offered.is_empty():
+			state = "draft"
+			return
+	advance_wave()
+
+func choose(index: int) -> bool:
+	if state!="draft" or index<0 or index>=tactics.offered.size():
+		return false
+	var card := tactics.offered[index]
+	tactics.earned.append(card)
+	tactics.offered.clear()
+	if card==2:
+		max_gate += 3
+		gate = mini(max_gate,gate+5)
+	state = "live"
+	advance_wave()
+	return true
+
+func advance_wave():
 	wave += 1
 	mana += 10
 	start_wave()
+
+func skill() -> bool:
+	if state!="live" or tactics.energy<100 or foes.is_empty():
+		return false
+	tactics.energy = 0
+	tactics.uses += 1
+	var hero := tactics.hero
+	var mult := 1.0+0.035*(tactics.level-1)
+	emit({"type":"hero","hero":hero})
+	match hero:
+		0:
+			for enemy in foes:
+				damage(enemy,(285 if enemy.kind>=6 else 80)*rate*mult,6)
+		1:
+			for enemy in foes:
+				enemy.stun = 1.5 if enemy.kind>=6 else 3.0
+				enemy.chill = enemy.stun+2.4
+				damage(enemy,41*rate*mult,2)
+		2:
+			mana += 12
+			tactics.buff = 6.0*minf(mult,1.5)
+	collect_dead()
+	return true
 
 func tick() -> void:
 	if state != "live":
 		return
 	elapsed += DT
+	tactics.step(DT)
+	if tactics.automatic and tactics.energy>=100 and (foes.size()>=4 or boss_type>=0):
+		skill()
 	income_time += DT
 	if income_time >= 2:
 		income_time -= 2

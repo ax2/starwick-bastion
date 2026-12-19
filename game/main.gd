@@ -7,6 +7,8 @@ var pointer_id := -2
 var accum := 0.0
 var ui_seed := 0
 var region := 0
+var hero := 0
+var auto_skill := false
 var book_tab := 0
 var result_stars := 0
 
@@ -36,7 +38,8 @@ func new_battle():
 	shake = 0
 	accum = 0
 	fx.clear()
-	game = Game.new(ui_seed if ui_seed else randi(),region)
+	game = Game.new(ui_seed if ui_seed else randi(),region,hero)
+	game.tactics.automatic = auto_skill
 	audio.score("siege")
 
 func done():
@@ -56,6 +59,10 @@ func _process(delta):
 			while accum>=Game.DT and game.state=="live":
 				game.tick()
 				accum -= Game.DT
+			if game.state=="draft":
+				cancel_pointer()
+				selected = -1
+				modal = "draft"
 			if game.state in ["lost","won"]:
 				done()
 		process_effects(delta)
@@ -89,11 +96,19 @@ func draw_home():
 	button("prev",Rect2(90,y-39,80,85),"<","blue",38)
 	button("next",Rect2(550,y-39,80,85),">","blue",38)
 	button("battle",Rect2(112,y+47,496,105),"开始守卫","gold",40,5)
-	button("guide",Rect2(93,h-122,252,88),"守卫图鉴","blue",27,6)
-	button("help",Rect2(375,h-122,252,88),"作战指南","dark",27,4)
+	button("heroes",Rect2(52,h-122,195,88),"英雄","blue",28,13)
+	button("guide",Rect2(262,h-122,195,88),"图鉴","dark",28,6)
+	button("help",Rect2(472,h-122,195,88),"指南","dark",28,4)
+	sprite("guard",6+hero,Vector2(121,h-437),143)
 
 func draw_panel():
 	var cy := h*.5
+	if modal=="heroes":
+		hero_menu(cy)
+		return
+	if modal=="draft":
+		draft_menu(cy)
+		return
 	if modal=="guide":
 		guide(cy)
 		return
@@ -115,7 +130,7 @@ func draw_panel():
 				["守住三路","同列火力最强，跨列支援只造成 60% 伤害。"],
 				["召唤守卫","点击空格指定落点，击败敌军可收集晶石。"],
 				["拖动合成","同种同星升阶，立刻轰击目标所在整列。"],
-				["随时调整","不同守卫可换位。点选后可回收多余守卫。"]]
+				["英雄技能","右下角能量满后点击施放，可在英雄页开启自动。"]]
 			for i in range(4):
 				var yy: float = y+177+i*106
 				icon([4,1,2,8][i],129,yy+19,60)
@@ -140,13 +155,56 @@ func draw_panel():
 				sprite("item",2,Vector2(240+120*i,y+213-16*(i%2)),108,Color.WHITE if i<result_stars else Color("475778"))
 			label("击退 %d     合成 %d     守卫 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
 			label("城防剩余 %d / %d    ·    用时 %d 秒"%[game.gate,game.max_gate,ceili(game.elapsed)],360,y+372,25,TEAL)
-			label("无伤守住星桥！" if result_stars==3 else "留意薄弱路线，合成可清除同列敌人",360,y+438,26,GOLD,541)
+			label("城防完好，取得三星！" if result_stars==3 else "留意薄弱路线，合成可清除同列敌人",360,y+438,26,GOLD,541)
 			button("home",Rect2(93,y+500,244,87),"返回主城","blue",28)
 			button("battle",Rect2(379,y+500,244,87),"再战一次","gold",28)
 		"exit":
 			label("当前战斗将会结束",360,y+180,28,CREAM)
 			button("back",Rect2(96,y+228,246,80),"取消","blue")
 			button("exit",Rect2(375,y+228,246,80),"退出","red")
+
+func hero_menu(cy: float):
+	var y := cy-520
+	panel(Rect2(32,y,656,1040),NIGHT,GOLD,31,3)
+	label("星炬英雄",360,y+68,43,GOLD)
+	title_rule(y+123)
+	for i in range(3):
+		var data = Tactics.HEROES[i]
+		var at := y+257+i*222
+		var r := Rect2(62,at-100,596,204)
+		var chosen: bool = hero==i
+		interactive("hero"+str(i),r)
+		panel(r,Color("273f6a") if chosen else Color("172e50"),GOLD if chosen else EDGE,23,3)
+		glow(Vector2(145,at-12),109,Color(Color(data.color),.32))
+		sprite("guard",6+i,Vector2(147,at-13),148)
+		label("已出战" if chosen else "选用",149,at+74,23,TEAL if chosen else BLUE)
+		label(data.name+"    ·    "+data.title,433,at-59,29,Color(data.color),378)
+		label(data.passive,433,at-12,22,BLUE,394)
+		label(data.skill,433,at+24,22,GOLD,384)
+		label(data.active,433,at+61,22,CREAM,391)
+	button("auto",Rect2(67,y+848,586,77),"自动施放    "+("已开启" if auto_skill else "已关闭"),"mint" if auto_skill else "blue",27)
+	button("back",Rect2(70,y+934,580,76),"返回主城","gold",28)
+
+func draft_menu(cy: float):
+	var y := cy-443
+	panel(Rect2(36,y,648,886),NIGHT,GOLD,35,3)
+	label("星辉赐福",360,y+74,45,GOLD)
+	label("第 %d 波已守住    ·    选择本局强化"%game.wave,360,y+139,25,BLUE)
+	for i in range(3):
+		var id: int = game.tactics.offered[i]
+		var data = Tactics.CARDS[id]
+		var at := y+301+i*203
+		var key := "card"+str(i)
+		var r := Rect2(71,at-91,578,181)
+		interactive(key,r)
+		var c := Color(["67e2c5","85beff","e29eff"][i])
+		panel(r,Color("284775") if pressed==key else Color("192f56"),c,24,3)
+		glow(Vector2(160,at),90,Color(c,.32))
+		icon(data[2],160,at,108)
+		label(data[0],421,at-33,33,CREAM,390)
+		label(data[1],421,at+24,24,c,386)
+		mark(Vector2(624,at-66),10,c)
+	label("强化持续至战斗结束",360,y+837,24,GOLD)
 
 func guide(cy: float):
 	var y := cy-537
@@ -197,7 +255,14 @@ func dispatch(key: String):
 		"start":
 			selected = -1
 			game.start()
-		"guide","settings","help": open_info(key)
+		"guide","settings","help","heroes": open_info(key)
+		"auto":
+			auto_skill = not auto_skill
+			if game!=null:
+				game.tactics.automatic = auto_skill
+		"skill":
+			if not game.skill():
+				notify_player("能量满且有敌人时，点击释放"+Tactics.HEROES[hero].skill,board_y-75)
 		"pause": modal = "pause"
 		"back": go_back()
 		"resume": modal = ""
@@ -213,7 +278,14 @@ func dispatch(key: String):
 			else:
 				notify_player("至少保留一名守卫",board_y-90)
 		_:
-			if key.begins_with("book"):
+			if key.begins_with("hero"):
+				hero = int(key.right(1))
+				audio.play("deploy")
+			elif key.begins_with("card") and modal=="draft":
+				if game.choose(int(key.right(1))):
+					modal = ""
+					audio.play("skill")
+			elif key.begins_with("book"):
 				book_tab = int(key.right(1))
 			elif key.begins_with("toggle"):
 				match int(key.right(1)):
@@ -233,6 +305,8 @@ func try_summon(idx: int):
 
 func go_back():
 	cancel_pointer()
+	if modal=="draft":
+		return
 	if modal=="credits":
 		modal = "settings"
 	elif modal=="outcome":

@@ -43,6 +43,10 @@ func check():
 	app.dispatch("back")
 	app.dispatch("resume")
 	for i in range(3000):
+		if app.modal=="draft":
+			if app.game.wave==2:
+				await save_frame("draft")
+			app.dispatch("card0")
 		if i%75==0:
 			if not app.game.summon():
 				for a in range(9):
@@ -54,6 +58,9 @@ func check():
 			break
 	await save_frame("outcome")
 	app.dispatch("home")
+	app.dispatch("heroes")
+	await save_frame("heroes")
+	app.dispatch("back")
 	app.dispatch("next")
 	app.dispatch("battle")
 	await save_frame("ice")
@@ -63,6 +70,13 @@ func check():
 	app.dispatch("battle")
 	app.dispatch("start")
 	for i in range(4800):
+		if app.modal=="draft":
+			app.dispatch("card0")
+		if app.game.tactics.energy>=100 and app.game.tactics.uses==0 and app.game.foes.size()>=4:
+			app.dispatch("skill")
+			app._process(0.12)
+			app._process(0.12)
+			await save_frame("hero_skill")
 		if i%28==0:
 			auto_action(app.game)
 		app._process(1.0/30)
