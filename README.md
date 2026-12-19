@@ -1,51 +1,79 @@
 # 星炬堡垒 · Starwick Bastion
 
-守住浮空城最后一盏星炬。三路敌军正冲向城门，拖动相同职业、相同星级的守卫即可合成。升级会立刻轰击落点所在整列。留到敌群压境时再合成，往往能逆转战局。
+守住浮空城的最后一盏星炬。三路敌军正逼近城门，手里只有一对可以合成的守卫。现在合成能打穿整列敌军。留到首领抬手时再合成，又能打断致命一击。
 
-An original, offline, portrait merge tower defense game built with **Godot 4.6.2** and GDScript. The current interface is in Simplified Chinese. Touch and mouse both work.
+An offline, portrait merge tower defense game for touch and mouse, built with **Godot 4.6.2** and GDScript. The game interface is in Simplified Chinese. The source includes all art, music, fonts and sound effects.
 
 <p>
-  <img src="docs/home.png" width="30%" alt="浮空城主界面">
-  <img src="docs/battle.png" width="30%" alt="三路防守">
-  <img src="docs/merge.png" width="30%" alt="合成冲击">
+  <img src="docs/home.png" width="31%" alt="浮空城主界面">
+  <img src="docs/battle.png" width="31%" alt="熔谷龙巢首领施法预警">
+  <img src="docs/merge.png" width="31%" alt="合成冲击击中整列敌军">
 </p>
 
-## 从源码运行
+## 开始游戏
 
-用 Godot 4.6.2 标准版导入 `game/project.godot`，按 F5。资源均已随源码提供，首次打开需等待导入。也可在仓库根目录执行以下命令。
+用 Godot 4.6.2 标准版导入 `game/project.godot` 并按 F5。首次打开需要导入资源。也可在仓库根目录执行以下命令。
 
 ```sh
 godot --headless --path game --import
 godot --path game
 ```
 
-## 第一局
+1. 选择「开始守卫」。把第二排的青羽拖到左上角的青羽，获得一名二星猎手。点空位即可在指定位置召唤下一名守卫。备战没有倒计时。
+2. 点击「迎战」。同种同星合成，最高五星。不同守卫换位，空位可移动。也可以依次点两个格子代替拖动。选中守卫后可回收晶石。
+3. 本列优先开火，跨列支援通常只有 60% 伤害。点击敌人让射程内的守卫集火，再点一次取消。三星解锁专长，五星跨列全伤。
+4. 红色列亮起时，在该列合成或在读条结束前打掉首领 34% 的最大生命可打断施法。右下角的英雄技能需要蓄满能量，可在英雄页开启自动施放。
+5. 守住五波即获胜，城防剩余至少一半获两星，满城防获三星。失败后可参考战报中的薄弱路线调整阵容。
 
-1. 选择「开始守卫」，用晶石补充薄弱路线，点击「迎战」。
-2. 按住守卫拖向目标，或先后点选两个格子。同种同星合成至最高五星，其他组合换位。点击空格可指定召唤位置。
-3. 优先守住本列，跨列输出为 60%。首批守卫包括猎手、火法、冰法、雷法、重炮与炼金师。
-4. 击败敌人获得晶石。满盘时可选中守卫回收或合成腾出空位。城防归零即告失败。暂停菜单中可查看图鉴。
+| Windows 快捷键 | 功能 |
+| --- | --- |
+| 空格 | 迎战、暂停、继续 |
+| Q / E | 召唤 / 英雄技能 |
+| Tab | 切换 1 倍和 2 倍速 |
+| Esc | 返回或暂停 |
 
-## 验证与构建
+## 模式与养成
 
-```sh
-godot --headless --path game --script res://tests/rules.gd
-godot --headless --path game --script res://tests/controls.gd
-godot --headless --path game --script res://tests/simulate.gd
-```
+| 入口 | 玩法 |
+| --- | --- |
+| 战役 | 云岸星桥、霜月冰峡、熔谷龙巢各 5 关，共 45 星。每章的首关都能直接尝试。 |
+| 试炼 · 无尽长夜 | 每 5 波更换战区与首领。完成至少一波后可以在暂停界面主动撤离结算。 |
+| 试炼 · 首领连战 | 连续击破三名首领。首领突破即失败，通关记录最快时间。 |
+| 试炼 · 每日挑战 | 按 UTC 日期固定种子、英雄和规则，局外养成与补给不生效。 |
+| 英雄与工坊 | 3 位英雄各 30 级、6 名守卫各 20 级、3 项研究、3 个天赋和 6 件遗物。可同时装备两件遗物。 |
+| 星港集市 | 只使用游戏金币。每日礼盒、轮换折扣、出战补给、离线矿场与成就奖励。无联网和真实支付。 |
 
-安装同版本的官方导出模板后，在 Windows PowerShell 中运行以下命令。将路径换成本机的 Godot 控制台程序。附加 `-Android` 会使用编辑器中配置的 JDK、Android SDK 和本机调试签名生成 APK。
+**搭配示例**　用霜铃减速后让铜锤触发碎冰，或用荆棘封锁骨医的治疗，再让烬火引发毒爆。暂停界面的图鉴可查阅所有克制和联动。
+
+本地存档为 `user://progress.json`。Windows 通常位于 `%APPDATA%\StarwickBastion`。每波开始保存，意外退出可从该波起点继续。升级前可自行备份整个存档目录，避免同时运行多份客户端。商店和每日挑战以本机时间为准。
+
+## 测试与构建
+
+在 Windows 上安装匹配的 Godot 导出模板，用 PowerShell 在仓库根目录执行以下命令。请把示例路径换成本机的 Godot 控制台程序。
 
 ```powershell
 ./tools/build.ps1 -Godot 'D:\Godot\Godot_v4.6.2-stable_win64_console.exe' -Stage Local
 ```
 
-构建写入 `builds/Local/`。Windows 版内嵌 PCK。Android 支持 arm64-v8a 和 x86_64，目前为测试包。构建产物不进入 Git。详细更新见 [更新记录](CHANGELOG.md)。
+脚本自动导入、运行测试并生成 `builds/Local/Windows/StarwickBastion.exe` 和许可文件。EXE 内嵌 PCK。附加 `-Android` 会使用 Godot 编辑器中已配置的 JDK、Android SDK 和本机调试签名导出测试 APK，包含 arm64-v8a 与 x86_64。仓库不包含签名、构建产物或个人存档。
 
-## 目录与许可
+```sh
+godot --headless --path game --script res://tests/rules.gd
+godot --headless --path game --script res://tests/controls.gd
+godot --headless --path game --script res://tests/storage.gd
+godot --headless --path game --script res://tests/trials.gd
+godot --headless --path game --script res://tests/checkpoint.gd
+godot --headless --path game --script res://tests/simulate.gd -- --campaign
+godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
+```
 
-- `game/core` 负责固定步长战斗模拟与数值。`game/ui` 负责图集、绘制、反馈和音频。`game/tests` 是无头测试与截图入口。
-- 项目代码、自制音频与本仓库原创图像采用 [MIT](LICENSE)。[美术记录](docs/art-direction.md) 包含内置 ImageGen 工具使用的完整提示词。
-- [Starwick SC](game/fonts) 是 Noto Sans SC 的中文子集，遵循 [SIL OFL 1.1](game/credits/OFL.txt)。可用 `tools/font.py` 和 Noto Sans SC 可变字体重新构建，需安装 fontTools。
-- 原创音乐和音效由 [score.py](tools/score.py) 合成，重新生成需要 Python、NumPy 和 SoundFile。
+模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
+
+## 参与开发
+
+- 查看[更新记录](CHANGELOG.md)、[游戏设计提示词](docs/game-brief.md)和[美术记录](docs/art-direction.md)。反馈问题请附版本、系统、分辨率、复现步骤和预期结果，请移除个人信息。
+- `game/core` 负责固定步长战斗、数值与存档，`game/ui` 负责绘制、特效和交互，`game/tests` 包含机制、操作、存储、模拟与截图用例。
+- 项目代码、自制音频与原创图像采用 [MIT](LICENSE)。美术由内置 ImageGen 生成。
+- [Starwick SC](game/fonts) 是 Noto Sans SC 的中文子集，遵循 [SIL OFL 1.1](game/credits/OFL.txt)。用 `tools/font.py` 和 Noto Sans SC 可变字体重建，依赖 fontTools。
+- [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。
 - [Godot 引擎许可](game/credits/Godot.txt) 与 [第三方声明](game/credits/Godot-third-party.txt) 随附。

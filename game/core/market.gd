@@ -1,4 +1,6 @@
 extends RefCounted
+const Book = preload("res://core/checkpoint.gd")
+enum Start { BLOCKED, SAVED, GUEST }
 const Growth = preload("res://core/growth.gd")
 const RATIONS = [
 	["星矿补给","开战获得 18 晶石",1,39],
@@ -130,26 +132,36 @@ static func carry(s,id: int) -> String:
 		return "已卸下" if next==0 else "已携带，下一场迎战时消耗 1 份"
 	return "保存失败"
 
-static func consume(s,battle) -> bool:
+# Persist the debit and the buffed first wave in a single profile write.
+static func launch(s,battle) -> Start:
 	if battle.state!="ready":
-		return false
-	var k: int = s.p.equipped-1
-	if k<0:
-		return true
-	if k>=3 or s.p.items[k]<=0:
-		return false
+		return Start.BLOCKED
+	var k: int = -1 if battle.kind==Book.Game.Trials.Kind.DAILY else s.p.equipped-1
+	if k>=RATIONS.size() or (k>=0 and s.p.items[k]<=0):
+		return Start.BLOCKED
 	var next: Dictionary = s.p.duplicate(true)
-	next.items[k] -= 1
-	next.equipped = 0
+	var wave := Book.snapshot(battle)
+	if k>=0:
+		next.items[k] -= 1
+		next.equipped = 0
+		match k:
+			0: wave.mana += 18
+			1:
+				wave.gate += 2
+				wave.max_gate += 2
+			2: wave.energy = minf(100.0,wave.energy+42.0)
+	next.checkpoint = Book.encode(wave)
 	if not s.commit(next):
-		return false
-	match k:
-		0: battle.mana += 18
-		1:
-			battle.gate += 2
-			battle.max_gate += 2
-		2: battle.tactics.add_energy(42)
-	return true
+		if k>=0:
+			return Start.BLOCKED
+		battle.start()
+		return Start.GUEST
+	battle.mana = wave.mana
+	battle.gate = wave.gate
+	battle.max_gate = wave.max_gate
+	battle.tactics.energy = wave.energy
+	battle.start()
+	return Start.SAVED
 
 static func medal(s,idx: int) -> Dictionary:
 	var track = MEDALS[idx]

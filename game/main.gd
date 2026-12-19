@@ -109,6 +109,7 @@ func new_battle():
 	accum = 0
 	fx.clear()
 	game = create_run(ui_seed if ui_seed else randi(),region,current_stage%Campaign.WIDTH,hero,auto_skill)
+	first_lesson = trial==0 and current_stage==0 and profile.p.runs==0
 	audio.score("siege")
 
 func done():
@@ -151,7 +152,7 @@ func _draw():
 		var jitter := Vector2(sin(t*146),cos(t*212))*shake if modal=="" else Vector2.ZERO
 		draw_set_transform(jitter)
 		draw_field()
-		if game.state=="ready" and profile.p.equipped and trial!=Trials.Kind.DAILY:
+		if game.state=="ready" and selected<0 and profile.p.equipped and trial!=Trials.Kind.DAILY:
 			var item = Market.RATIONS[profile.p.equipped-1]
 			panel(Rect2(111,board_y-135,498,74),NIGHT,TEAL,26)
 			icon(item[2],161,board_y-98,57)
@@ -202,6 +203,19 @@ func draw_home():
 
 func draw_panel():
 	var cy := h*.5
+	if modal in ["confirm_sell","confirm_exit","confirm_drop"]:
+		var selling := modal=="confirm_sell"
+		panel(Rect2(49,cy-230,622,460),NIGHT,GOLD,25,3)
+		icon(4 if not selling else 1,360,cy-150,95)
+		label("回收高星守卫？" if selling else "放弃本局？",360,cy-55,37,GOLD)
+		var msg := "未结算的进度将丢失，无法继续本局"
+		if selling:
+			var u = game.board[selected]
+			msg = "%s %d 星    ·    获得 %d 晶石"%[C.GUARDS[u.kind].name,u.star,game.refund(selected)]
+		label(msg,360,cy+13,25,CREAM,537)
+		button("back",Rect2(85,cy+92,258,88),"取消","blue")
+		button("accept",Rect2(376,cy+92,258,88),"确认回收" if selling else "确认放弃","red",28)
+		return
 	if modal=="restore":
 		panel(Rect2(46,cy-333,628,666),NIGHT,GOLD,33,3)
 		label("要塞仍在等待",360,cy-257,42,GOLD)
@@ -253,7 +267,7 @@ func draw_panel():
 			var info := [
 				["守住三路","同列火力最强，跨列支援只造成 60% 伤害。"],
 				["召唤守卫","点击空格指定落点，击败敌军可收集晶石。"],
-				["拖动合成","同种同星升阶，立刻轰击目标所在整列。"],
+				["拖动合成","同种同星升阶，立刻轰击落点所在列。"],
 				["英雄技能","右下角能量满后点击施放，可在英雄页开启自动。"]]
 			for i in range(4):
 				var yy: float = y+177+i*106
@@ -273,7 +287,7 @@ func draw_panel():
 			button("back",Rect2(376,y+655,245,81),"返回","gold")
 		"credits":
 			for i in range(4):
-				label(["Starwick Bastion  /  MIT","引擎   Godot 4.6.2   ·   godotengine.org/license","字体   Noto Sans SC 子集   ·   SIL OFL 1.1","美术   ImageGen      音乐   Starwick"][i],360,y+184+55*i,24,CREAM,548)
+				label(["Starwick Bastion   v%s   ·   MIT"%ProjectSettings.get_setting("application/config/version"),"引擎   Godot 4.6.2   ·   godotengine.org/license","字体   Noto Sans SC 子集   ·   SIL OFL 1.1","美术   ImageGen      音乐   Starwick"][i],360,y+184+55*i,24,CREAM,548)
 			button("to_settings",Rect2(115,y+395,490,82),"返回设置","blue")
 		"outcome":
 			if trial==Trials.Kind.ENDLESS:
@@ -284,8 +298,17 @@ func draw_panel():
 					sprite("item",2,Vector2(240+120*i,y+213-16*(i%2)),108,Color.WHITE if i<result_stars else Color("475778"))
 			label("击退 %d     合成 %d     到达第 %d 波"%[game.kills,game.merges,game.wave],360,y+314,28,CREAM,558)
 			label("城防剩余 %d / %d    ·    用时 %d 秒"%[game.gate,game.max_gate,ceili(game.elapsed)],360,y+372,25,TEAL)
-			var advice := "城防完好，取得三星！" if result_stars==3 else "留意薄弱路线，合成可清除同列敌人"
+			var advice := "城防完好，取得三星！" if result_stars==3 else "合成或集中火力，打断首领施法"
+			var max_leaks: int = game.escapes.max()
+			if max_leaks>0 and result_stars<3:
+				advice = "%s路漏过 %d 只敌人，下次优先补强"%[["左","中","右"][game.escapes.find(max_leaks)],max_leaks]
 			label(reward.get("summary","") if trial!=0 else advice,360,y+438,26,GOLD,541)
+			var peak: int = game.hits_by_kind.max()
+			var lead: int = game.hits_by_kind.find(peak)
+			var hero_name: String = Tactics.HEROES[game.tactics.hero].name
+			var top_name: String = C.GUARDS[lead].name if lead<6 else hero_name
+			if peak>0:
+				label("主力  %s   ·   伤害 %d   ·   打断 %d 次"%[top_name,peak,game.interrupted],360,y+555,22,BLUE,532)
 			var msg := "金币 +%d     经验 +%d"%[reward.gold,reward.xp]
 			if reward.first:
 				msg = "首次守住！  "+msg
@@ -298,7 +321,7 @@ func draw_panel():
 			else:
 				button("forward" if go else "map",Rect2(456,y+593,183,88),"下一关" if go else "战役","gold",27)
 		"exit":
-			label("当前战斗将会结束",360,y+180,28,CREAM)
+			label("本地进度已自动保存" if not profile.readonly else "目前为只读模式",360,y+180,28,CREAM)
 			button("back",Rect2(96,y+228,246,80),"取消","blue")
 			button("exit",Rect2(375,y+228,246,80),"退出","red")
 
@@ -429,12 +452,17 @@ func dispatch(key: String):
 	queue_redraw()
 	match key:
 		"battle": new_battle()
-		"discard":
-			if profile.update({"checkpoint":""}):
-				pending=null
-				home()
-			else:
-				notify_player("未能修改存档")
+		"discard": open_info("confirm_drop")
+		"accept":
+			if modal=="confirm_sell":
+				go_back()
+				recycle()
+			elif modal in ["confirm_drop","confirm_exit"]:
+				if profile.update({"checkpoint":""}):
+					pending=null
+					home()
+				else:
+					notify_player("未能修改存档")
 		"continue": resume_saved()
 		"quality":
 			quality = (quality+1)%3
@@ -457,22 +485,24 @@ func dispatch(key: String):
 		"retire":
 			if game.withdraw():
 				done()
-			elif profile.p.checkpoint=="" or profile.update({"checkpoint":""}):
+			elif game.state=="ready":
 				home()
 			else:
-				notify_player("未能修改存档")
+				open_info("confirm_exit")
 		"trials":
 			if modal=="outcome":
 				home()
 			update_market_time()
 			open_info("trials")
 		"start":
-			if game.state=="ready" and (trial==Trials.Kind.DAILY or Market.consume(profile,game)):
-				selected = -1
-				game.start()
-				checkpoint()
-			elif game.state=="ready":
-				notify_player("补给保存失败，请卸下或检查存档",board_y-75)
+			if game.state=="ready":
+				var status := Market.launch(profile,game)
+				if status==Market.Start.BLOCKED:
+					notify_player("补给保存失败，请卸下或检查存档",board_y-75)
+				else:
+					selected = -1
+					if status==Market.Start.GUEST:
+						notify_player("无法保存进度，本局为临时体验",board_y-75)
 		"market":
 			update_market_time()
 			page=0
@@ -497,11 +527,10 @@ func dispatch(key: String):
 		"speed": speed = 2 if speed==1 else 1
 		"summon": try_summon(-1)
 		"sell":
-			if game.sell(selected):
-				selected = -1
-				audio.play("deploy")
+			if selected>=0 and game.board[selected]!=null and game.board[selected].star>=3:
+				open_info("confirm_sell")
 			else:
-				notify_player("至少保留一名守卫",board_y-90)
+				recycle()
 		_:
 			if key.begins_with("trial") and modal=="trials":
 				trial = int(key.right(1))
@@ -534,6 +563,13 @@ func dispatch(key: String):
 
 	if key=="auto" or key.begins_with("hero") or key.begins_with("toggle"):
 		remember()
+
+func recycle():
+	if game.sell(selected):
+		selected = -1
+		audio.play("deploy")
+	else:
+		notify_player("至少保留一名守卫",board_y-90)
 
 func try_summon(idx: int):
 	if game.summon(idx):
@@ -629,8 +665,19 @@ func pointer_action(p: Vector2,id: int,action: int):
 				try_summon(dst)
 
 func _input(ev):
-	if ev is InputEventKey and ev.is_pressed() and not ev.echo and ev.keycode==KEY_ESCAPE:
-		go_back()
+	if ev is InputEventKey and ev.is_pressed() and not ev.echo:
+		if ev.keycode==KEY_ESCAPE:
+			go_back()
+		elif mode=="battle" and modal=="" and pointer_id==-2:
+			match ev.keycode:
+				KEY_SPACE: dispatch("start" if game.state=="ready" else "pause")
+				KEY_Q: dispatch("summon")
+				KEY_E:
+					if game.state=="live":
+						dispatch("skill")
+				KEY_TAB: dispatch("speed")
+		elif modal=="pause" and ev.keycode==KEY_SPACE:
+			dispatch("resume")
 	elif ev is InputEventMouseButton and ev.button_index==MOUSE_BUTTON_LEFT:
 		pointer_action(to_local(ev.position),-1,1 if ev.pressed else -1)
 	elif ev is InputEventMouseMotion:

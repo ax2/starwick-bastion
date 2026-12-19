@@ -20,6 +20,12 @@ func tap(key: String):
 	app.pointer_action(p,1,1)
 	app.pointer_action(p,1,-1)
 
+func keyboard(key: Key):
+	var event := InputEventKey.new()
+	event.keycode=key
+	event.pressed=true
+	app._input(event)
+
 func _initialize():
 	run.call_deferred()
 
@@ -86,9 +92,32 @@ func run():
 		app.pointer_action(pos,0,1)
 		app.pointer_action(pos,0,-1)
 	expect(app.game.board[2].kind==1,"tap swap")
+	app.game.board[4].star=3
+	app.selected=4
+	await tap("sell")
+	expect(app.modal=="confirm_sell","protect high star")
+	await tap("back")
+	expect(app.game.board[4].star==3 and app.modal=="","cancel sale")
+	app.game.board[4].star=2
+	app.selected=-1
 	await tap("summon")
 	expect(app.game.summons==1,"summon with preview")
-	await tap("start")
+	keyboard(KEY_SPACE)
+	expect(app.game.state=="live","space starts")
+	keyboard(KEY_SPACE)
+	expect(app.modal=="pause","space pauses")
+	keyboard(KEY_Q)
+	expect(app.game.summons==1,"ignore summon in pause")
+	keyboard(KEY_SPACE)
+	keyboard(KEY_Q)
+	expect(app.modal=="" and app.game.summons==2,"space resumes and Q summons")
+	keyboard(KEY_TAB)
+	expect(app.speed==2,"tab speeds up")
+	keyboard(KEY_TAB)
+	app.game.spawn(0,0)
+	app.game.tactics.energy=100
+	keyboard(KEY_E)
+	expect(app.game.tactics.uses==1,"E casts hero")
 	expect(app.profile.p.equipped==0 and app.profile.p.items[0]==0,"use supply at start")
 	await tap("speed")
 	expect(app.game.state=="live" and app.speed==2,"start & speed")
@@ -122,6 +151,8 @@ func run():
 	expect(app.game.wave==3 and app.modal=="" and app.game.tactics.earned.size()==1,"apply chosen perk")
 	await tap("pause")
 	await tap("retire")
+	expect(app.modal=="confirm_exit","prevent accidental exit")
+	await tap("accept")
 	expect(app.game==null and app.mode=="home","retire")
 	await tap("trials")
 	await tap("trial3")
@@ -149,9 +180,14 @@ func run():
 	app.modal = "restore"
 	app.go_back()
 	expect(app.modal=="restore" and app.pending!=null,"checkpoint prompt protected")
+	await tap("discard")
+	expect(app.modal=="confirm_drop","protect checkpoint")
+	await tap("back")
+	expect(app.modal=="restore" and not app.profile.p.checkpoint.is_empty(),"drop cancelled")
 	await tap("continue")
 	expect(app.modal=="pause" and app.game.wave==1 and app.trial==2,"resume paused")
 	await tap("retire")
+	await tap("accept")
 	expect(app.profile.p.checkpoint.is_empty(),"abandon clears checkpoint")
 	print("CONTROLS ",count," checks, ",failures," failures")
 	quit(int(failures>0))

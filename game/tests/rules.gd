@@ -93,6 +93,7 @@ func _init():
 		expect(not b.skill(),"no empty casts")
 		var pawn = b.spawn(1,0)
 		expect(b.skill() and b.tactics.energy<5,"active")
+		expect(b.hits_by_kind[2]==0 and (b.hits_by_kind[6]>0)==(hero!=2),"hero damage accounting")
 		expect([pawn.hp<=0,pawn.stun>=3,b.tactics.buff>0][hero],"three distinct skills")
 		b.wave = 2
 		b.finish_wave()

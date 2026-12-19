@@ -7,6 +7,8 @@ var mission := 0
 var contract: Array
 var reward_claimed := false
 var focus_id := -1
+var hits_by_kind := [0,0,0,0,0,0,0]
+var escapes := [0,0,0]
 var mastery := [1,1,1,1,1,1]
 var power_mod := 1.0
 var speed_mod := 1.0
@@ -198,6 +200,7 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 func damage(f: Dictionary, amount: float, kind: int) -> void:
 	if f.hp <= 0:
 		return
+	hits_by_kind[kind] += maxi(0,roundi(minf(amount,f.hp)))
 	f.hp -= amount
 	if f.kind>=6 and cast_lane>=0:
 		cast_hp -= amount
@@ -453,7 +456,7 @@ func skill() -> bool:
 			for enemy in foes:
 				enemy.stun = 1.5 if enemy.kind>=6 else 3.0
 				enemy.chill = enemy.stun+2.4
-				damage(enemy,41*rate*mult,2)
+				damage(enemy,41*rate*mult,6)
 		2:
 			mana += 12
 			tactics.buff = 6.0*minf(mult,1.5)
@@ -517,6 +520,7 @@ func tick() -> void:
 				boss_type = -1
 				if kind==Trials.Kind.RUSH:
 					gate = 0
+			escapes[f.lane] += 1
 			leaks += 1
 			foes.remove_at(i)
 			emit({"type":"breach","lane":f.lane})

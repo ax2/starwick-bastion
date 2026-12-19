@@ -14,6 +14,7 @@ var fx := []
 var show_damage := true
 var rumble := true
 var intro := 0.0
+var first_lesson := false
 var board_y: float:
 	get: return h-541
 
@@ -359,6 +360,8 @@ func commands():
 		var u = game.board[selected]
 		var data = C.GUARDS[u.kind]
 		label("%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint],360,y+32,24,Color(data.color),655)
+	elif first_lesson and game.state=="ready" and game.merges>0:
+		label("再点空格召唤，准备好后点击迎战",360,y+31,24,GOLD,663)
 	elif game.merges==0:
 		label("拖动同星同伴合成   ·   也可依次点选",360,y+31,24,GOLD,660)
 	else:
@@ -369,8 +372,8 @@ func commands():
 	button("summon",Rect2(185,y+62,282,94),"       召唤   %d"%game.price(),"gold" if game.mana>=game.price() else "off",31)
 	sprite("guard",game.bag[0],Vector2(232,y+104),67)
 	if selected>=0 and game.board[selected]!=null:
-		button("sell",Rect2(480,y+62,214,94),"回收 +%s"%game.refund(selected),"red",26)
-	elif game.state=="ready":
+		button("sell",Rect2(471,board_y-111,209,80),"回收 +%s"%game.refund(selected),"red",25)
+	if game.state=="ready":
 		button("start",Rect2(480,y+62,214,94),"迎战","mint",32)
 	else:
 		var kit = game.tactics
@@ -410,6 +413,29 @@ func warning_bar():
 	label("在红色列合成，或集中火力打断",360,r.position.y+62,24,CREAM,585)
 	meter(Rect2(57,r.end.y-8,606,10),game.cast_left/game.cast_limit,RED)
 
+func onboarding():
+	if not first_lesson or game.state!="ready" or dragging or selected>=0:
+		return
+	var period := fposmod(t*.82,1.0)
+	if game.pair(0,4):
+		var start := rowpos(4)
+		var end := rowpos(0)
+		for k in [0,4]:
+			panel(tile(k).grow(2),Color.TRANSPARENT,GOLD,16,4)
+		var a := start.lerp(end,.22)
+		var b := start.lerp(end,.75)
+		draw_line(a,b,INK,11,true)
+		draw_line(a,b,GOLD,5,true)
+		var p := start.lerp(end,.25+.5*period)
+		draw_polyline(PackedVector2Array([p+Vector2(9,24),p,p+Vector2(25,-6)]),INK,14,true)
+		draw_polyline(PackedVector2Array([p+Vector2(9,24),p,p+Vector2(25,-6)]),Color.WHITE,7,true)
+	elif game.merges>0 and game.summons==0:
+		var empty: int = game.board.find(null)
+		if empty>=0 and game.mana>=game.price():
+			draw_arc(rowpos(empty),22+22*period,0,TAU,36,Color(GOLD,1-period),5,true)
+	else:
+		mark(Vector2(663,h-126+6*sin(t*4)),16,GOLD)
+
 func draw_field():
 	var road := Rect2(0,0,720,board_y+16)
 	draw_texture_rect([ROAD,FROZEN,LAVA][game.region],road,false)
@@ -440,6 +466,7 @@ func draw_field():
 	commands()
 	if game.state=="ready":
 		draw_forecast()
+		onboarding()
 	elif intro>0:
 		var boss: bool = game.wave%5==0 or game.kind==2
 		var msg := "首领来袭" if boss else "第 %d 波"%game.wave

@@ -88,9 +88,16 @@ func _init():
 	expect(s.p.items[0]==3 and s.p.stock[1]==3 and s.p.gold==98,"purchase cap")
 	market.carry(s,0)
 	var prep := Game.new(12)
-	expect(market.consume(s,prep) and prep.mana==54 and s.p.items[0]==2,"one ration")
-	prep.start()
-	expect(not market.consume(s,prep) and s.p.items[0]==2,"no second ration")
+	s.readonly=true
+	expect(market.launch(s,prep)==market.Start.BLOCKED and prep.mana==36 and prep.state=="ready" and s.p.items[0]==3,"failed launch keeps item")
+	s.readonly=false
+	expect(market.launch(s,prep)==market.Start.SAVED and prep.mana==54 and s.p.items[0]==2,"one ration")
+	expect(market.Book.restore(s.p.checkpoint).mana==54,"supply and checkpoint published together")
+	expect(market.launch(s,prep)==market.Start.BLOCKED and s.p.items[0]==2,"no second ration")
+	market.carry(s,0)
+	prep = Game.new(15)
+	Game.Trials.setup(prep,Game.Trials.Kind.DAILY,21000)
+	expect(market.launch(s,prep)==market.Start.SAVED and s.p.equipped==1 and prep.mana==36,"daily preserves carried supply")
 	var coins: int = s.p.gold
 	market.buy(s,market.offer(s,5),now+86400)
 	expect(s.p.gold==coins,"insufficient funds")

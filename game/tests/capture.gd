@@ -31,6 +31,9 @@ func check():
 	await save_frame("home")
 	app.dispatch("settings")
 	await save_frame("settings")
+	app.dispatch("credits")
+	await save_frame("credits")
+	app.dispatch("back")
 	app.dispatch("back")
 	app.dispatch("market")
 	await save_frame("market")
@@ -63,6 +66,9 @@ func check():
 	app.pending = app.Book.restore(app.profile.p.checkpoint)
 	app.modal = "restore"
 	await save_frame("restore")
+	app.dispatch("discard")
+	await save_frame("confirm_drop")
+	app.dispatch("back")
 	app.modal = ""
 	app.pending = null
 	app.game.move(4,0)

@@ -6,16 +6,22 @@ const Game = preload("res://core/battle.gd")
 const INTS = ["kind","start_day","mission","wave","gate","max_gate","mana","summons","merges",
 	"kills","leaks","ordinal","interrupted","talent"]
 const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","pulse_mod","energy_mod"]
-const ARRAYS = ["board","bag","mastery","reactions","blocked"]
+const ARRAYS = ["board","bag","mastery","reactions","blocked","hits_by_kind","escapes"]
 
 static func capture(g) -> String:
 	if g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
 		return ""
+	return encode(snapshot(g))
+
+static func snapshot(g) -> Dictionary:
 	var data := {"schema":1,"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
 		"level":g.tactics.level,"energy":g.tactics.energy,"buff":g.tactics.buff,"uses":g.tactics.uses,
 		"auto":g.tactics.automatic,"cards":g.tactics.earned}
 	for name in INTS+FLOATS+ARRAYS:
 		data[name] = g.get(name)
+	return data
+
+static func encode(data: Dictionary) -> String:
 	# Preserve full 64-bit RNG states. bytes_to_var never enables object decoding.
 	return Marshalls.raw_to_base64(var_to_bytes(data))
 
@@ -38,7 +44,7 @@ static func valid(data: Dictionary) -> bool:
 	for key in FLOATS+["energy","buff"]:
 		if not data.get(key) is float or not is_finite(data[key]) or data[key]<0 or data[key]>1e9:
 			return false
-	if data.kind>3 or data.mission>=Game.Campaign.LEVELS.size() or data.wave<1 or data.hero>2:
+	if data.talent>3 or data.kind>3 or data.mission>=Game.Campaign.LEVELS.size() or data.wave<1 or data.hero>2:
 		return false
 	if data.gate<1 or data.max_gate<data.gate or data.max_gate>128 or data.level<1 or data.level>30:
 		return false
@@ -49,6 +55,10 @@ static func valid(data: Dictionary) -> bool:
 	if not data.get("bag") is Array or data.bag.size()<1 or data.bag.size()>16 or not integers(data.bag,data.bag.size(),5):
 		return false
 	if not data.get("cards") is Array or not integers(data.cards,data.cards.size(),Game.Tactics.CARDS.size()-1):
+		return false
+	if data.cards.size()>Game.Tactics.CARDS.size() or data.speed_mod<=0:
+		return false
+	if not integers(data.get("escapes"),3,500000) or not integers(data.get("hits_by_kind"),7,100_000_000_000):
 		return false
 	if not data.get("blocked") is Array or data.blocked.size()!=3:
 		return false
@@ -72,6 +82,11 @@ static func restore(raw: String):
 	if raw.length()<32 or raw.length()>65536:
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
+	if data is Dictionary and data.get("schema")==1:
+		if not data.has("hits_by_kind"):
+			data.hits_by_kind = [0,0,0,0,0,0,0]
+		if not data.has("escapes"):
+			data.escapes = [0,0,0]
 	if not data is Dictionary or not valid(data):
 		return null
 	var g := Game.new(1,Game.Campaign.region(data.mission),data.hero,data.mission%5)

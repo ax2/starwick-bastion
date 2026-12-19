@@ -46,6 +46,10 @@ func _init():
 	b.start()
 	var data = Book.capture(b)
 	var broken = bytes_to_var(Marshalls.base64_to_raw(data))
+	broken.erase("escapes")
+	broken.erase("hits_by_kind")
+	var old_save = Book.restore(Marshalls.raw_to_base64(var_to_bytes(broken)))
+	expect(old_save!=null and old_save.hits_by_kind.max()==0,"older checkpoint gains statistics")
 	broken.board[0].kind=19
 	expect(Book.restore(Marshalls.raw_to_base64(var_to_bytes(broken)))==null,"invalid unit")
 	expect(Book.restore("")==null,"empty")
