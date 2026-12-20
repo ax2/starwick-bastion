@@ -64,10 +64,8 @@ func step(dt: float):
 func attack_factor() -> float:
 	return (1.22 if has(1) else 1.0) * (1.85 if buff>0 else 1.0)
 
-func attack_power(star: int, away: bool) -> float:
-	var factor := 1.18 if has(0) else 1.0
-	if away:
-		factor *= 0.90 if has(3) else 0.60
+func attack_power(star: int, lane_factor: float) -> float:
+	var factor := (1.18 if has(0) else 1.0)*lane_factor
 	if has(6) and rng.randf()<0.20:
 		factor *= 2.0
 	if star>=3 and has(9):

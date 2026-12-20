@@ -1,4 +1,4 @@
-extends "res://ui/ambush_view.gd"
+extends "res://ui/aim_view.gd"
 
 func process_effects(delta: float):
 	intro = maxf(0,intro-delta)
@@ -369,7 +369,7 @@ func header():
 	button("speed",Rect2(472,13,103,77),"%d×"%speed,"blue",29)
 	button("pause",Rect2(585,13,118,77),"暂停","dark",26)
 
-func commands():
+func commands(sight:Dictionary):
 	var y:=h-COMMAND_HEIGHT
 	panel(Rect2(6,y,708,141),Color("0a1631"),Color("3c5384"),18)
 	var full:bool=not game.board.has(null)
@@ -418,10 +418,22 @@ func commands():
 		info="可将召唤按钮拖到空位    ·    点击扩建加位"
 	elif floori(t/5.0)%2==1:
 		info="点选敌军集火    ·    再点一次取消"
-	label(info,426,y+25,23,hint_color,539)
+	if not sight.is_empty() and not deploying and not game.ambush.active():
+		var preview:=sight_summary(sight)
+		if preview!="":
+			info=preview
+			hint_color=GOLD if sight.merging else (TEAL if sight.lock<=0 else RED)
 	button("fold",Rect2(15,y+7,121,59),"展开" if folded else "收起","dark",24)
-	icon(1,42,y+102,48)
-	label(str(game.mana),96,y+101,30,TEAL,76)
+	if selected>=0 and not dragging and game.board[selected]!=null:
+		# Keep the sell control off the road and the other action targets fixed.
+		button("sell",Rect2(15,y+69,121,70),"回收 +%s"%game.refund(selected),"red",23)
+		icon(1,169,y+26,38)
+		label(str(game.mana),222,y+26,25,TEAL,70)
+		label(info,485,y+25,23,hint_color,429)
+	else:
+		label(info,426,y+25,23,hint_color,539)
+		icon(1,42,y+102,48)
+		label(str(game.mana),96,y+101,30,TEAL,76)
 	var summon_style:="gold" if game.mana>=game.price() and (not full or game.ramp.price()==0) else "off"
 	button("summon",Rect2(145,y+50,223,84),"      召唤 %d"%game.price(),summon_style,28)
 	sprite("guard",game.bag[0],Vector2(183,y+89),62)
@@ -432,8 +444,6 @@ func commands():
 	button("rampart",Rect2(376,y+50,130,84),"","mint" if lit and full else "blue")
 	label("扩建" if can_build else "阵地",441,y+76,25,CREAM,114,3)
 	label("%d / %d"%[game.board.size()-game.board.count(null),game.board.size()],441,y+108,21,CREAM,114)
-	if selected>=0 and not dragging and game.board[selected]!=null:
-		button("sell",Rect2(471,board_y-111,209,80),"回收 +%s"%game.refund(selected),"red",25)
 	if game.state=="ready":
 		button("start",Rect2(514,y+50,189,84),"迎战","mint",30)
 	else:
@@ -513,7 +523,8 @@ func onboarding():
 	else:
 		mark(Vector2(663,h-98+6*sin(t*4)),16,GOLD)
 
-func draw_field():
+func draw_field(allow_sight:=true):
+	var sight:=placement_sight() if allow_sight else {}
 	var road := Rect2(0,0,720,road_height()+16)
 	draw_texture_rect(gallery.sheet(Gallery.ARENAS[game.region]),road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
 	motes()
@@ -523,7 +534,9 @@ func draw_field():
 		var x:=249+222*lane
 		var edge:=minf(lane_y(lane),lane_y(lane+1))
 		draw_dashed_line(Vector2(x,120),Vector2(x,edge-26),Color("e6f5ff45"),2,13)
+	aim_ground(sight)
 	draw_wave()
+	aim_cursor(sight)
 	if game.focus_id>=0:
 		for f in game.foes:
 			if f.id==game.focus_id:
@@ -538,20 +551,23 @@ func draw_field():
 	warning_bar()
 	sand_alert()
 	header()
-	commands()
+	commands(sight)
 	if game.state=="ready":
-		if not deploying and not dragging:
+		if not deploying and not dragging and sight.is_empty():
 			draw_forecast()
 		onboarding()
-	elif intro>0 and game.cast_lane<0 and not game.ambush.active() and not fx.any(func(e):return e.type=="hero"):
+	elif sight.is_empty() and intro>0 and game.cast_lane<0 and not game.ambush.active() and not fx.any(func(e):return e.type=="hero"):
 		var boss: bool = game.boss_wave()
 		var msg := "首领来袭" if boss else "第 %d 波"%game.wave
 		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)
 		label(msg,360,board_y*.48+35,31,RED if boss else GOLD)
+	var avoid:=Vector2(-1000,-1000)
+	if not sight.is_empty() and not sight.target.is_empty():
+		avoid=track(sight.target.lane,sight.target.p)
 	if deploying:
-		summon_preview()
+		summon_preview(avoid)
 	elif drag>=0 and dragging and game.board[drag]!=null:
-		drag_preview()
+		drag_preview(avoid)
 
 func draw_forecast():
 	var y := board_y*.52

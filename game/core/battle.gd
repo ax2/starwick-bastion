@@ -442,18 +442,27 @@ func focus(id: int) -> bool:
 			return true
 	return false
 
+# Progress runs from 0 at the entrance to 1000 at the wall.
+static func range_start(row:int,kind:int,gap:int) -> float:
+	return 176.0+row*55.0+gap*174.0-(66.0 if kind==0 else 0.0)
+
+func lane_factor(star:int,away:bool) -> float:
+	if not away or star>=CAP:
+		return 1.0
+	return (.9 if tactics.has(3) else .6)*(.5 if oaths & Pacts.LONELY else 1.0)
+
 func aim(index: int) -> Dictionary:
-	var lane := ramp.lane(index)
-	var reach: float = 176.0 + ramp.row(index)*55.0
-	if board[index].kind==0:
-		reach -= 66.0
+	return target_from(ramp.lane(index),ramp.row(index),board[index].kind)
+
+# Safe for an unoccupied or prospective slot. No attack or RNG side effects.
+func target_from(lane:int,row:int,kind:int) -> Dictionary:
 	var best := {}
 	var highest := -INF
 	for f in foes:
 		if f.hp <= 0:
 			continue
 		var gap: int = absi(f.lane-lane)
-		if f.p < reach + gap*174.0:
+		if f.p < range_start(row,kind,gap):
 			continue
 		if f.id==focus_id:
 			return f
@@ -463,6 +472,17 @@ func aim(index: int) -> Dictionary:
 			best = f
 	return best
 
+func sight(lane:int,row:int,kind:int,star:int,merging:=false) -> Dictionary:
+	var preview:={"lane":lane,"row":row,"kind":kind,"star":star,"merging":merging,
+		"lock":blocked[lane],"support":lane_factor(star,true),"target":{},"hits":0}
+	if merging:
+		for foe in foes:
+			if foe.lane==lane and foe.hp>0:
+				preview.hits+=1
+	elif blocked[lane]<=0:
+		preview.target=target_from(lane,row,kind)
+	return preview
+
 func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	var k: int = unit.kind
 	var def = C.GUARDS[k]
@@ -471,10 +491,8 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	unit.casts += 1
 	var elite: bool = unit.star>=3
 	var power: float = def.damage*C.RANK_POWER[unit.star]
-	var support: bool=ramp.lane(index)!=target.lane and unit.star<CAP
-	power *= tactics.attack_power(unit.star,support)
-	if support and oaths & Pacts.LONELY:
-		power*=.5
+	var scale:=lane_factor(unit.star,ramp.lane(index)!=target.lane)
+	power *= tactics.attack_power(unit.star,scale)
 	if elite and k==0 and target.hp<target.full*.30:
 		power *= 1.5
 	power *= (1+(mastery[k]-1)*.025)*power_mod

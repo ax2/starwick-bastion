@@ -30,6 +30,10 @@ func check():
 	app.audio.enabled = false
 	app.audio.music_on = false
 	app.audio.score("dawn")
+	if "--sight" in OS.get_cmdline_user_args():
+		await sight_case()
+		quit()
+		return
 	await save_frame("home")
 	app.dispatch("help")
 	await save_frame("practice")
@@ -228,7 +232,70 @@ func check():
 	await compact_case()
 	await party_wall_case()
 	await reinforce_case()
+	await sight_case()
 	quit()
+
+func sight_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=0
+	app.ui_seed=472
+	app.auto_skill=false
+	app.dispatch("battle")
+	var b=app.game
+	app.selected=0
+	await save_frame("aim_front")
+	app.selected=-1
+	app.dispatch("start")
+	for n in range(176):
+		app._process(1.0/30)
+	app.selected=0
+	await save_frame("aim_play")
+	app.selected=-1
+	# Fixed-position comparison for the same guard, on a stepped wall.
+	b.foes.clear()
+	app.fx.clear()
+	for col in [0,0,0]:
+		b.expand(col)
+	b.move(4,8)
+	var foe=b.spawn(2,0,255)
+	b.spawn(3,0,62)
+	b.spawn(1,1,605)
+	b.spawn(0,2,689)
+	app.selected=0
+	await save_frame("aim_first")
+	app.selected=8
+	await save_frame("aim_rear")
+	var src:Vector2=app.rowpos(8)
+	var dst:Vector2=app.rowpos(5)
+	app.pointer_action(src,1,1)
+	app.pointer_action(dst,1,0)
+	await save_frame("aim_move")
+	dst=app.rowpos(1)
+	app.pointer_action(dst,1,0)
+	await save_frame("aim_swap")
+	dst=app.rowpos(0)
+	app.pointer_action(dst,1,0)
+	await save_frame("aim_merge")
+	app.pointer_action(Vector2(10,425),1,-1)
+	app.selected=0
+	b.tactics.earned.append(3)
+	await save_frame("aim_aid")
+	b.oaths=app.Game.Pacts.LONELY
+	await save_frame("aim_oath")
+	b.board[0].star=5
+	await save_frame("aim_five")
+	b.blocked[0]=2.8
+	await save_frame("aim_block")
+	b.blocked[0]=0
+	b.focus(foe.id)
+	await save_frame("aim_focus")
+	b.focus(foe.id)
+	app.selected=-1
+	var p:Vector2=app.rowpos(3)
+	await aim_call(app.hot.summon.get_center(),p,"aim_summon")
+
 
 func reinforce_case():
 	app.home()

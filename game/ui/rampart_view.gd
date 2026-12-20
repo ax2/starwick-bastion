@@ -295,12 +295,12 @@ func hover_copy(src:int,dst:int) -> Array:
 	var other=game.board[dst]
 	return ["交换位置","%s · %d 星%s"%[route,other.star,C.GUARDS[other.kind].name],GOLD]
 
-func drag_preview():
+func drag_preview(avoid:Vector2):
 	var unit=game.board[drag]
 	var dst:=slot_at(pointer,true)
 	var target:=tile(dst).grow(-5) if dst>=0 else Rect2()
 	var preview_star:int=unit.star+int(game.pair(drag,dst))
-	float_guard(unit.kind,preview_star,hover_copy(drag,dst),target)
+	float_guard(unit.kind,preview_star,hover_copy(drag,dst),target,avoid)
 
 func receive_zone(lane:int) -> Rect2:
 	# The extra band only exists while pulling a recruit from the command bar.
@@ -358,7 +358,7 @@ func summon_target(p:Vector2) -> Dictionary:
 		result.reason=""
 	return result
 
-func summon_preview():
+func summon_preview(avoid:Vector2):
 	var drop:=summon_target(pointer)
 	var dst:int=drop.slot
 	var route:int=drop.lane
@@ -405,15 +405,20 @@ func summon_preview():
 			label("免费加 1 位",center.x,center.y+15,20,CREAM,195)
 			if active:
 				target=area
-	float_guard(id,star,copy,target)
+	float_guard(id,star,copy,target,avoid)
 
-func float_guard(kind:int,star:int,copy:Array,r:Rect2):
+func float_guard(kind:int,star:int,copy:Array,r:Rect2,avoid:Vector2):
 	var tint:Color=copy[2]
 	var here:=r.get_center() if r.has_area() else pointer
 	var limit:=board_y-(129 if folded else 73)
 	if deploying and not folded and game.board.size()<Game.Rampart.BASE:
 		limit=board_y-145
 	var anchor:=Vector2(clampf(here.x,159,561),clampf(minf(limit,here.y-111),170,limit))
+	if absf(anchor.x-avoid.x)<232 and absf(anchor.y-avoid.y)<144:
+		if avoid.x==lane_x(1):
+			anchor.y=maxf(170,avoid.y-145)
+		else:
+			anchor.x=avoid.x+238 if avoid.x<360 else avoid.x-238
 	if r.has_area():
 		draw_dashed_line(anchor+Vector2(0,36),Vector2(here.x,r.position.y),Color(tint,.86),4,12)
 		for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1),Vector2(1,1)]:

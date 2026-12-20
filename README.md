@@ -89,6 +89,20 @@ godot --path game
 - 按住「召唤」上拖，满路上方出现临时增援区。拖到指定路补开一位，也可以拖到列内标有「增援」的小格。收起后拖到满路也能补开。松手前先看费用和目标路线。
 - 当已有 12 个阵位，新增的阵位都需要单独确认。召唤和拖动不会自动支付扩建费。点「扩建」可提前加盖或重排空位。
 
+### 试放时看射程
+
+<p>
+  <img src="docs/range-near.png" width="31%" alt="前排青羽能打到左路夜翼">
+  <img src="docs/range-far.png" width="31%" alt="左路第四排射程更短，改为支援中路">
+  <img src="docs/range-merge.png" width="31%" alt="合成冲击对整路所有敌人生效">
+</p>
+
+点一个守卫，或拖动到另一个格子，就能在战场上[看射程和瞄准目标](docs/range-play.png)。拖动召唤时也可以预览。点战场空白处或松开拖动即可退出。选中时，回收按钮在左下角，晶石余额显示在旁边。
+
+- 青色实线标出本路最远的普攻位置，蓝色虚线标出支援范围。线下至城墙都可攻击。手动集火只对射程内的敌人有效。普通支援是 60%，有「连携战阵」升到 90%，「断援」誓约使这两个数值再减半。[五星](docs/range-full.png)跨路保留 100%。
+- 角标和底栏提示当前目标与兵种倍率。这个倍率只描述兵种克制。实际伤害还取决于支援、技能和敌人状态。敌人继续移动，开火前可能换目标。射程说明会避开血条，敌人密集时只保留边线。
+- 正在[封锁](docs/range-lock.png)的路线用红色提示。拖到可以合成的同伴上，金色区域覆盖整路，并提示当前会被冲击命中的敌人数。打断、解除封锁和沙隙封印仍看落点所在路。
+
 ### 拖动召唤
 
 <p>
@@ -194,6 +208,7 @@ godot --headless --path game --script res://tests/construction.gd
 godot --headless --path game --script res://tests/stretch.gd
 godot --headless --path game --script res://tests/opening.gd
 godot --headless --path game --script res://tests/relief.gd
+godot --headless --path game --script res://tests/sight.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved

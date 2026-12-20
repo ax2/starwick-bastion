@@ -175,8 +175,8 @@ func _draw():
 		var jitter := Vector2(sin(t*146),cos(t*212))*shake if modal=="" else Vector2.ZERO
 		canvas_offset=jitter
 		draw_set_transform(jitter)
-		draw_field()
-		if game.state=="ready" and selected<0 and profile.p.equipped and trial!=Trials.Kind.DAILY:
+		draw_field(modal=="")
+		if game.state=="ready" and selected<0 and not deploying and profile.p.equipped and trial!=Trials.Kind.DAILY:
 			var item = Market.RATIONS[profile.p.equipped-1]
 			panel(Rect2(111,board_y-135,498,74),NIGHT,TEAL,26)
 			icon(item[2],161,board_y-98,57)
