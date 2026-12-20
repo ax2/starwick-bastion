@@ -12,6 +12,7 @@ var mode := "home"
 var modal := ""
 var previous := ""
 var pointer_id := -2
+var stroke:=preload("res://ui/column_stroke.gd").new()
 var accum := 0.0
 var ui_seed := 0
 var region := 0
@@ -951,6 +952,7 @@ func _notification(what):
 			modal="pause"
 
 func cancel_pointer():
+	stroke.reset()
 	merge_tray.reset()
 	deploying=false
 	layout_drag=-1
@@ -968,12 +970,28 @@ func pointer_action(p: Vector2,id: int,action: int):
 		pin = p
 		pointer = p
 		pressed = query(p)
+		if modal=="construction" and pressed=="stroke_wall":
+			stroke.begin(hot[pressed],blueprint.proposal,blueprint.minimum,p)
+		elif modal=="drill_menu" and pressed=="stroke_drill":
+			stroke.begin(hot[pressed],training.heights,[1,1,1,1,1,1],p)
 		if mode=="battle" and modal=="" and pressed=="":
 			drag = slot_at(p)
 		return
 	if id!=pointer_id:
 		return
 	pointer = p
+	if stroke.active():
+		stroke.sample(p)
+		if action<0:
+			if stroke.column>=0 and stroke.draft!=stroke.start:
+				if modal=="construction" and pressed=="stroke_wall":
+					blueprint.stage(stroke.draft)
+					audio.play("deploy")
+				elif modal=="drill_menu" and pressed=="stroke_drill":
+					training.stage(stroke.draft)
+					audio.play("deploy")
+			cancel_pointer()
+		return
 	if pressed=="open_front" and folded and mode=="battle" and modal=="":
 		if merge_tray.lane<0 and pin.y-p.y>=32:
 			merge_tray.begin(game,clampi(floori((pin.x-27)/222),0,2))

@@ -17,28 +17,43 @@ const WAVES:=[
 const SPACING:=[1.30,1.08,1.76,1.48]
 const ROWS:=[[0,3,1,0,4,2],[5,1,4,2,3,5],[1,4,2,3,0,5],[3,2,0,5,1,4]]
 var heights:=[4,4,4,4,4,4]
+var past:Array=[]
 var scene:=0
 var pressure:=1
 var records:={}
 var previous:={}
 var latest:={}
 
+func stage(next:Array):
+	if next==heights or next.size()!=6 or next.any(func(v):return not v is int or v<1 or v>4):
+		return
+	past.append(heights)
+	if past.size()>32:
+		past.pop_front()
+	heights=next.duplicate()
+
 func adjust(key:String):
+	if key=="undo_ranks":
+		if not past.is_empty():
+			heights=past.pop_back()
+		return
+	var next:=heights.duplicate()
 	var i:=int(key.right(1))
 	if key.begins_with("ranks") and i in [1,2,3,4]:
-		heights.fill(i)
+		next.fill(i)
 	elif key.begins_with("deeper") and i<6:
-		heights[i]=mini(4,heights[i]+1)
+		next[i]=mini(4,heights[i]+1)
 	elif key.begins_with("shorter") and i<6:
-		heights[i]=maxi(1,heights[i]-1)
+		next[i]=maxi(1,heights[i]-1)
 	elif key.begins_with("course") and i<NAMES.size():
 		scene=i
 	elif key.begins_with("pressure") and i<PRESSURE.size():
 		pressure=i
+	stage(next)
 
-func count() -> int:
+func count(values:Array=heights) -> int:
 	var total:=0
-	for n in heights:
+	for n in values:
 		total+=n
 	return total
 

@@ -16,11 +16,11 @@ func handle(key:String,g):
 	elif key=="undo_wall":
 		undo()
 
-func cell(v,col:int,row:int,x:float,y:float):
+func cell(v,col:int,row:int,x:float,y:float,values:Array):
 	var b=v.game
 	var slot:int=b.ramp.cells.find(Vector2i(col,row))
 	var r:=Rect2(x-46,y-40,92,80)
-	if slot<0 and row>=proposal[col]:
+	if slot<0 and row>=values[col]:
 		v.draw_line(Vector2(x-17,y),Vector2(x+17,y),Color("324868"),3)
 		return
 	if slot>=0 and b.board[slot]!=null:
@@ -34,7 +34,7 @@ func cell(v,col:int,row:int,x:float,y:float):
 	if slot<0:
 		caption="新增"
 		edge=v.TEAL
-	elif row>=proposal[col]:
+	elif row>=values[col]:
 		caption="移出"
 		edge=v.RED
 	v.panel(r,Color(edge,.13),Color(edge,.54),15)
@@ -43,10 +43,12 @@ func cell(v,col:int,row:int,x:float,y:float):
 func paint(v,cy:float):
 	var b=v.game
 	var y:=cy-565
-	var size:=capacity(proposal)
-	var payment:=quote()
+	var drawing:bool=v.stroke.active()
+	var values:Array=v.stroke.draft if drawing else proposal
+	var size:=capacity(values)
+	var payment:=quote(values)
 	var after:int=b.mana-payment
-	var changed:bool=proposal!=b.ramp.heights
+	var changed:bool=values!=b.ramp.heights
 	var ready:bool=changed and after>=0
 	var remaining:=balanced(b.mana)
 	v.panel(Rect2(23,y,674,1130),v.NIGHT,v.GOLD,32,3)
@@ -57,20 +59,24 @@ func paint(v,cy:float):
 	var wallet:="%d  →  %d"%[b.mana,after] if after>=0 else "还差 %d 晶石"%(-after)
 	v.label(wallet,529,y+133,28,v.TEAL if after>=0 else v.RED,235)
 	for lane in range(3):
-		var n:int=proposal[2*lane]+proposal[2*lane+1]
+		var n:int=values[2*lane]+values[2*lane+1]
 		var high:bool=n!=b.ramp.heights[lane*2]+b.ramp.heights[lane*2+1]
 		v.label("%s  %d / %d"%[v.LANE_NAMES[lane],v.lane_count(lane),n],152+208*lane,y+207,24,v.GOLD if high else v.CREAM,183)
 		if lane>0:
 			v.draw_line(Vector2(48+208*lane,y+196),Vector2(48+208*lane,y+757),Color("395071"),2)
 	for col in range(Wall.WIDTH):
 		var x:=152+208*(col>>1)+(-49 if col%2==0 else 49)
-		var up:bool=proposal[col]<Wall.HEIGHT
-		var down:bool=proposal[col]>minimum[col]
+		var up:bool=values[col]<Wall.HEIGHT
+		var down:bool=values[col]>minimum[col]
 		v.button("raise_wall"+str(col),Rect2(x-46,y+244,92,78),"+" if up else "已满","mint" if up else "off",32 if up else 20)
 		for row in range(Wall.HEIGHT):
-			cell(v,col,row,x,y+375+86*row)
+			cell(v,col,row,x,y+375+86*row,values)
 		var reason:="首排" if minimum[col]==1 else "驻守"
 		v.button("trim_wall"+str(col),Rect2(x-46,y+685,92,78),"−" if down else reason,"blue" if down else "off",32 if down else 20)
+	var grid:=Rect2(48,y+332,624,344)
+	v.interactive("stroke_wall",grid)
+	if drawing:
+		v.stroke.paint(v,grid,false)
 	v.button("fit_budget",Rect2(48,y+789,175,78),"按余额扩建","blue" if remaining!=proposal else "off",23)
 	v.button("return_all",Rect2(230,y+789,151,78),"收至两排","blue" if trim_extensions()!=proposal else "off",23)
 	v.button("compact_wall",Rect2(388,y+789,155,78),"最少阵位","mint" if minimum!=proposal else "off",23)
@@ -78,10 +84,10 @@ func paint(v,cy:float):
 	var add:=0
 	var drop:=0
 	for col in range(Wall.WIDTH):
-		var delta:int=proposal[col]-b.ramp.heights[col]
+		var delta:int=values[col]-b.ramp.heights[col]
 		add+=maxi(0,delta)
 		drop+=maxi(0,-delta)
-	var info:="按 + 或 − 调整各列，驻守位置不会移动"
+	var info:="划过格子选排数，也可用 + 或 − 逐列调整"
 	var hint:="战斗已暂停    ·    每列 1 至 4 排，前 12 位免费"
 	var text:="确认调整"
 	if changed:
@@ -95,6 +101,8 @@ func paint(v,cy:float):
 		if after<0:
 			hint="晶石不足，可以减少新增位置或收回空位"
 		text="确认调整" if payment==0 else (("确认花费" if payment>0 else "确认退回")+"  %d"%absi(payment))
+	if drawing:
+		hint=v.stroke.hint()
 	v.label(info,360,y+909,26,v.GOLD,604)
 	v.label(hint,360,y+968,22,v.BLUE if after>=0 else v.RED,597)
 	v.button("back",Rect2(53,y+1012,155,87),"单列调整","dark",24)

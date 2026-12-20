@@ -39,8 +39,8 @@ static func allowed(heights:Variant,low:Array) -> bool:
 static func capacity(heights:Array) -> int:
 	return heights.reduce(func(total:int,level:int):return total+level,0)
 
-func quote() -> int:
-	var count:=capacity(proposal)-Wall.BASE
+func quote(values:Array=proposal) -> int:
+	var count:=capacity(values)-Wall.BASE
 	return Wall.invested(count)-investment
 
 func stage(heights:Array) -> bool:

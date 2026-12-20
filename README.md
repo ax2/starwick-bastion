@@ -43,7 +43,7 @@ godot --path game
   <img src="docs/practice-compare.png" width="31%" alt="同一场景下 18 人与 24 人的对照战报">
 </p>
 
-主城点 **试炼 → [演练 6 至 24 人](docs/practice-entry.png)**。选整排预设，或逐列按加减号改变高度，点「准备演练」就能带着预览的守卫进入[备战](docs/practice-start.png)。战斗中能继续合成、换位、扩建和增援。每次演练只有一波，初始 700 枚演练晶石，采用当前队伍和英雄养成。没有局外奖励，不消耗补给，不修改正式战役或续战进度。
+主城点 **试炼 → [演练 6 至 24 人](docs/practice-entry.png)**。在阵地图上划出想要的形状，也可选整排预设或逐列按加减号，点「准备演练」就能带着预览的守卫进入[备战](docs/practice-start.png)。战斗中能继续合成、换位、扩建和增援。每次演练只有一波，初始 700 枚演练晶石，采用当前队伍和英雄养成。没有局外奖励，不消耗补给，不修改正式战役或续战进度。
 
 | 场景 | 练习目标 |
 | --- | --- |
@@ -53,6 +53,18 @@ godot --path game
 | 沙隙伏兵 | 在紫色预警路合成，封印沙隙并守住城门 |
 
 轻松、标准、强敌和极限各有独立记录。相同场景的敌人出场顺序和基础进攻路线固定，便于比较不同阵型。结果显示当前和上一次同场景、同难度的入场人数、城防、时间与合成数。中途退出不更新结果，关闭游戏后演练对照清空。
+
+### 划线调整列高
+
+<p>
+  <img src="docs/paint-heights.png" width="31%" alt="从左侧第四排划向右侧第一排">
+  <img src="docs/paint-preview.png" width="31%" alt="松手后阵地左七、中五、右三，共十五人">
+  <img src="docs/paint-charge.png" width="31%" alt="战役调整阵位时，预览还差十二晶石">
+</p>
+
+- 演练中，按住左下角的第四排，划到右上角的第一排。松手就能得到左 7 人、中 5 人、右 3 人的阶梯阵型。每列从上到下对应 1 至 4 排。反向划动可以重设经过的列，划出阵地图松手取消，点「撤销」能退回整笔。
+- 实战中点「扩建 → 多列调整」也能划。会保留第一排和已驻守的位置。上方实时显示容量和晶石，松手只预览方案。点「确认调整」或对应的花费、退回按钮才会更改战场。图中从 6 位扩至 15 位需要 48 晶石，手头 36 枚还缺 12 枚。可以改为[免费的 12 位阶梯阵地](docs/paint-finish.png)。
+- 演练里的「撤销」也支持加减号和整排预设，独立于场景和压力设置。两个界面各保留最近 32 次阵位调整。
 
 ## 从单排到 24 人
 
@@ -254,6 +266,7 @@ godot --headless --path game --script res://tests/sight.gd
 godot --headless --path game --script res://tests/viewport.gd
 godot --headless --path game --script res://tests/tray.gd
 godot --headless --path game --script res://tests/drill.gd
+godot --headless --path game --script res://tests/stroke.gd
 godot --headless --path game --script res://tests/drill_cohort.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
@@ -269,7 +282,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --expanded
 ```
 
-演练测试涵盖所有列高组合。演练对照脚本使用初始一队的三名英雄、四个场景、四档压力、四个整排人数和三种策略，共 576 局。策略分别为自动英雄技能、自动技能加反制、自动技能加反制和合成补员。
+划线测试覆盖所有列高组合、三组几何尺寸、11 种触点密度、双向滑动、驻守下限、拖出取消和整步撤销。演练测试涵盖所有列高组合。演练对照脚本使用初始一队的三名英雄、四个场景、四档压力、四个整排人数和三种策略，共 576 局。策略分别为自动英雄技能、自动技能加反制、自动技能加反制和合成补员。
 
 开局对照测试使用相同召唤、合成和选牌策略，在 20 关中对比双排、单排和守中单排。每组使用三位英雄和五个种子，共 900 局。数据只反映该自动操作策略。
 

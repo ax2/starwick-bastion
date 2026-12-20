@@ -32,6 +32,10 @@ func check():
 	app.audio.score("dawn")
 	if "--cutout" in OS.get_cmdline_user_args():
 		app.fit_space(Rect2(0,128,720,1152))
+	if "--stroke" in OS.get_cmdline_user_args():
+		await stroke_case()
+		quit()
+		return
 	if "--exercise" in OS.get_cmdline_user_args():
 		await drill_case()
 		quit()
@@ -246,7 +250,59 @@ func check():
 	await sight_case()
 	await tray_case()
 	await drill_case()
+	await stroke_case()
 	quit()
+
+func draw_heights(key:String,first:int,last:int,id:String):
+	var r:Rect2=app.hot[key]
+	var step:=r.size/Vector2(6,4)
+	var a:=r.position+Vector2(.5,first-.5)*step
+	var b:=r.position+Vector2(5.5,last-.5)*step
+	app.pointer_action(a,2,1)
+	app.pointer_action(b,2,0)
+	await save_frame(id)
+	app.pointer_action(b,2,-1)
+	await process_frame
+	await process_frame
+
+func stroke_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=0
+	app.training=load("res://ui/drill_view.gd").new()
+	app.dispatch("trials")
+	app.dispatch("drill_menu")
+	await save_frame("stroke_ready")
+	await draw_heights("stroke_drill",4,1,"stroke_drill")
+	await save_frame("stroke_after")
+	if app.training.heights!=[4,3,3,2,2,1]:
+		push_error("Intermediate drill columns")
+	app.dispatch("undo_ranks")
+	if app.training.count()!=24:
+		push_error("Undo failed")
+	app.dispatch("back")
+	app.dispatch("back")
+	app.dispatch("battle")
+	app.dispatch("rampart")
+	app.dispatch("multi_wall")
+	await save_frame("stroke_wall")
+	await draw_heights("stroke_wall",1,4,"stroke_price")
+	await save_frame("stroke_short")
+	app.dispatch("undo_wall")
+	await process_frame
+	await process_frame
+	await draw_heights("stroke_wall",1,3,"stroke_free")
+	app.dispatch("apply_plan")
+	app._process(.22)
+	await save_frame("stroke_final")
+	if app.game.ramp.heights!=[1,1,2,2,3,3] or app.game.mana!=36:
+		push_error("Wrong free build")
+	app.dispatch("rampart")
+	app.dispatch("multi_wall")
+	await process_frame
+	await process_frame
+	await draw_heights("stroke_wall",2,2,"stroke_balance")
 
 func drill_case():
 	app.home()

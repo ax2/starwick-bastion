@@ -3,21 +3,28 @@ extends "res://core/drill.gd"
 func menu(v,cy:float):
 	var y:=cy-577
 	var party:Array=v.Growth.party(v.profile.p)
+	var drawing:bool=v.stroke.active()
+	var values:Array=v.stroke.draft if drawing else heights
 	v.panel(Rect2(23,y,674,1154),v.NIGHT,v.GOLD,32,3)
-	v.label("阵 地 演 练",204,y+53,40,v.GOLD,298)
-	v.sprite("leader",v.hero,Vector2(414,y+53),82)
-	v.label("%s    ·    %d 人"%[["一队","二队","三队"][v.profile.p.party],count()],571,y+55,27,v.CREAM,184)
+	v.label("阵地演练",150,y+53,39,v.GOLD,206)
+	v.sprite("leader",v.hero,Vector2(303,y+53),80)
+	v.label("%s    ·    %d 人"%[["一队","二队","三队"][v.profile.p.party],count(values)],432,y+55,26,v.CREAM,164)
+	v.button("undo_ranks",Rect2(535,y+21,131,73),"撤销","off" if past.is_empty() else "blue",23)
 	for i in range(4):
-		var picked:bool=heights.min()==i+1 and heights.max()==i+1
+		var picked:bool=values.min()==i+1 and values.max()==i+1
 		v.button("ranks"+str(i+1),Rect2(49+i*157,y+106,151,75),["单排 6","双排 12","三排 18","满阵 24"][i],"gold" if picked else "blue",25)
 	for lane in range(3):
-		var n:int=heights[lane*2]+heights[lane*2+1]
+		var n:int=values[lane*2]+values[lane*2+1]
 		v.label(v.LANE_NAMES[lane]+"   %d 人"%n,155+205*lane,y+213,24,v.TEAL,195)
 	for col in range(6):
 		var x:=55+col*102
-		v.button("deeper"+str(col),Rect2(x,y+241,96,74),"+" if heights[col]<4 else "已满","mint" if heights[col]<4 else "off",31 if heights[col]<4 else 22)
-		v.button("shorter"+str(col),Rect2(x,y+625,96,74),"−" if heights[col]>1 else "首排","blue" if heights[col]>1 else "off",31 if heights[col]>1 else 22)
-	board(v,party,y+322)
+		v.button("deeper"+str(col),Rect2(x,y+241,96,74),"+" if values[col]<4 else "已满","mint" if values[col]<4 else "off",31 if values[col]<4 else 22)
+		v.button("shorter"+str(col),Rect2(x,y+625,96,74),"−" if values[col]>1 else "首排","blue" if values[col]>1 else "off",31 if values[col]>1 else 22)
+	var grid:=Rect2(54,y+322,612,294)
+	v.interactive("stroke_drill",grid)
+	board(v,party,grid,values)
+	if drawing:
+		v.stroke.paint(v,grid,true)
 	for i in range(4):
 		var x:=49+i*157
 		var chosen:=i==scene
@@ -28,15 +35,18 @@ func menu(v,cy:float):
 			v.glow(Vector2(x+76,y+754),62,Color(v.TEAL,.42))
 		v.sprite("rift",SYMBOLS[i],Vector2(x+76,y+754),82)
 		v.label(NAMES[i],x+76,y+806,23,v.TEAL if chosen else v.CREAM,143)
-	v.label(GOALS[scene],360,y+865,25,v.CREAM,593)
+	v.label(v.stroke.hint() if drawing else GOALS[scene],360,y+865,25,v.TEAL if drawing else v.CREAM,593)
 	for i in range(4):
 		v.button("pressure"+str(i),Rect2(49+i*157,y+898,151,77),PRESSURE[i],"gold" if i==pressure else "dark",26)
-	v.label("%d 演练晶石   ·   不耗补给，不发奖励"%START_MANA,360,y+1009,23,v.BLUE,600)
+	var hint:="划过格子调整排数    ·    不耗补给，不发奖励"
+	if drawing:
+		hint="从上到下选 1 至 4 排，松手预览新阵地"
+	v.label(hint,360,y+1009,22,v.BLUE,604)
 	v.button("back",Rect2(51,y+1041,188,84),"返回","blue",27)
-	v.button("rehearse",Rect2(254,y+1041,413,84),"准备演练    ·    %d 人"%count(),"gold",29,5)
+	v.button("rehearse",Rect2(254,y+1041,413,84),"准备演练   ·   自带 %d 晶石"%START_MANA,"gold",25,5)
 
-func board(v,party:Array,y:float):
-	var r:=Rect2(54,y,612,294)
+func board(v,party:Array,r:Rect2,values:Array):
+	var y:=r.position.y
 	var arena=v.gallery.sheet(v.Gallery.ARENAS[scene])
 	var w:float=arena.get_width()
 	var h:float=w*r.size.y/r.size.x
@@ -45,7 +55,7 @@ func board(v,party:Array,y:float):
 	var pitch:=69.0
 	for lane in range(3):
 		var x:=54+204*lane
-		var rows:=maxi(heights[lane*2],heights[lane*2+1])
+		var rows:=maxi(values[lane*2],values[lane*2+1])
 		var top:=y+284-rows*pitch
 		var src:=Rect2(lane*stones.get_width()/3.0,0,stones.get_width()/3.0,stones.get_height())
 		v.draw_texture_rect_region(stones,Rect2(x,top,204,y+294-top),src)
@@ -54,7 +64,7 @@ func board(v,party:Array,y:float):
 		if lane>0:
 			v.draw_line(Vector2(x,y),Vector2(x,y+294),Color("9eccffe6"),2,true)
 		for col in [lane*2,lane*2+1]:
-			for row in range(heights[col]):
+			for row in range(values[col]):
 				var p:=Vector2(105+col*102,top+41+row*pitch)
 				var id:=member(party,col,row)
 				v.foothold(p,Color(v.C.GUARDS[id].color),false,false)
