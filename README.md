@@ -50,6 +50,16 @@ godot --path game
 - [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。
 - 升级前的九格续战会把每名守卫带回原来那一路，补齐三个空位。游戏在波次起点存档，本波内的调整会随下一次存档保留。
 
+### 松手前预览
+
+<p>
+  <img src="docs/drop.png" width="31%" alt="满编拖动，预告合成四星并冲击中路">
+  <img src="docs/drop-swap.png" width="31%" alt="拖到星级不同的守卫上，预告交换">
+  <img src="docs/drop-effect.png" width="31%" alt="放下守卫后发射合成冲击">
+</p>
+
+拖动时看城墙上方的小窗，那里会显示合成后的星级、换位对象或落点。遇到首领预警或封锁时，能否打断或解封也会显示。移到城墙外放手可取消。也可以先点守卫，再点目的地。上图在指定星级和晶石的满编测试局中截取。
+
 ## 模式与养成
 
 | 入口 | 玩法 |
@@ -65,7 +75,7 @@ godot --path game
 
 **启动和画面**　启动时会短暂显示三位英雄的开场插画，进入游戏后可在「设置 → 制作名单 → 开场原画」查看全图。战场和星盘分批载入。进入战斗未载完时，当前界面优先使用需要的贴图。移动系统发出低内存通知后，游戏释放闲置贴图缓存。
 
-**战场反馈**　金色数字带 `!` 表示明显克制，`↓` 代表伤害受抵抗。城墙上的红色警示会标出即将被突破的路线。暂停后打开「战况」，或在结算页选择「查看战报」，可查阅有效伤害、强化、航线和每路突破次数。
+**战场反馈**　[战斗截图](docs/link-fx.png)中的伤害数字分布在各路敌人两侧。金色数字带 `!` 表示明显克制，`↓` 代表伤害受抵抗。城墙上的红色警示会标出即将被突破的路线。暂停后打开「战况」，或在结算页选择「查看战报」，可查阅有效伤害、强化、航线和每路突破次数。
 
 失败后战报默认打开「失守分析」。点某一路查看造成损失最多的敌人和克制建议，重复点选恢复自动分析。突破与首领施法分开计入，城墙修复后仍能追踪此前的损失。常规结算后可以从这里调整阵容，再战时生效。旧版续战记录没有敌种明细，分析从升级后的续战波次计起。
 
@@ -114,6 +124,7 @@ godot --headless --path game --script res://tests/engravings.gd
 godot --headless --path game --script res://tests/links.gd
 godot --headless --path game --script res://tests/gallery.gd
 godot --headless --path game --script res://tests/rampart.gd
+godot --headless --path game --script res://tests/presentation.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
@@ -126,6 +137,8 @@ godot --headless --path game --script res://tests/simulate.gd -- --campaign
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --expanded
 ```
+
+性能测试在 36 个敌人同时在场的合成场景中运行。把 `--profile` 放在 `--` 后可临时关闭垂直同步和帧率上限。添加 `--expanded` 测 24 人，`--folded` 测收起，`--light` 测低画质，`--no-effects` 用于排查特效开销。每次预热 30 帧再统计 360 帧。测试参数不会改变正常游戏的画质设置。
 
 模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
 
@@ -226,7 +239,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --e
 
 - 查看[更新记录](CHANGELOG.md)、[游戏设计提示词](docs/game-brief.md)和[美术记录](docs/art-direction.md)。反馈问题请附版本、系统、分辨率、复现步骤和预期结果，请移除个人信息。
 - `game/core` 负责固定步长战斗、数值与存档，`game/ui` 负责绘制、特效和交互，`game/tests` 包含机制、操作、存储、模拟与截图用例。
-- 项目代码、自制音频与原创图像采用 [MIT](LICENSE)。美术由内置 ImageGen 生成。
+- 项目代码、自制音频与原创图像采用 [MIT](LICENSE)。人物与场景插画由内置 ImageGen 生成。星章、受击数字和光效用 Godot、SVG 等绘制。
 - [Starwick SC](game/fonts) 是 Noto Sans SC 的中文子集，遵循 [SIL OFL 1.1](game/credits/OFL.txt)。用 `tools/font.py` 和 Noto Sans SC 可变字体重建，依赖 fontTools。
 - [score.py](tools/score.py) 使用 Python、NumPy 和 SoundFile 合成原创音乐和音效。可加 `--weapons` 仅生成八种武器的音色，或用 `--vanguard` 仅生成逐光、潮歌、夜鸦的音色。`--heroes` 仅生成三位英雄的技能音色。
 - [Godot 引擎许可](game/credits/Godot.txt) 与 [第三方声明](game/credits/Godot-third-party.txt) 随附。

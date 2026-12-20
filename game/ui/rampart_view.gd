@@ -62,9 +62,15 @@ func rowpos(i: int) -> Vector2:
 func tile(i: int) -> Rect2:
 	return Rect2(rowpos(i)-Vector2(54,pitch*.5),Vector2(108,pitch))
 
-func slot_at(p: Vector2) -> int:
+func slot_at(p: Vector2,snap:=false) -> int:
 	if folded or game==null or p.y<board_y+10 or p.y>=h-COMMAND_HEIGHT:
 		return -1
+	if snap:
+		# For an intentional drag only, share each six-unit lane divider
+		# equally between its two cells. Empty wall edges stay inert.
+		for x in [249,471]:
+			if absf(p.x-x)<=3.0:
+				p.x=x+(-3.5 if p.x<x else 3.5)
 	for i in range(game.board.size()):
 		if tile(i).has_point(p):
 			return i
@@ -95,27 +101,14 @@ func draw_small_wall():
 		var detail: String="封锁 %.1f"%lock if lock>0 else "%s  %d / %d"%[LANE_NAMES[lane],lane_count(lane),cells]
 		label(detail,x+31,v,23,RED if lock>0 else CREAM,132,3)
 
-func ellipse_points(center:Vector2,rx:float,ry:float) -> PackedVector2Array:
-	var points:=PackedVector2Array()
-	for n in range(21):
-		var a:=TAU*n/20.0
-		points.append(center+Vector2(rx*cos(a),ry*sin(a)))
-	return points
-
 func foothold(p:Vector2,edge:Color,empty:bool,highlight:bool):
-	var radius:=39.0 if empty else 44.0
 	var center:=p+Vector2(0,5 if empty else 18)
-	var depth:=17.0 if empty else 12.0
-	var rim:=ellipse_points(center,radius,depth)
-	draw_polyline(ellipse_points(center+Vector2(0,4),radius,depth),Color("070e22d9"),5,true)
-	draw_colored_polygon(rim,Color("0b1935ba") if empty else Color(edge.darkened(.68),.86))
-	draw_polyline(rim,edge,3 if highlight else 2,true)
-	for side in [-1,1]:
-		gem(center+Vector2(side*radius,0),5 if highlight else 3.5,edge)
+	var half:=Vector2(39,17) if empty else Vector2(44,12)
+	glyph(DISC,center+Vector2(0,4),half+Vector2(2,2),Color("070e22d9"))
+	glyph(DISC,center,half,Color("0b1935ba") if empty else Color(edge.darkened(.68),.86))
+	glyph(VACANT if empty else PLATFORM,center,Vector2(56,27),edge)
 	if empty:
-		var glyph:=TEAL if highlight else Color("9ebde1a9")
-		draw_line(center-Vector2(10,0),center+Vector2(10,0),glyph,3.2,true)
-		draw_line(center-Vector2(0,10),center+Vector2(0,10),glyph,3.2,true)
+		glyph(CROSS,center,Vector2(12,12),TEAL if highlight else Color("9ebde1a9"))
 
 func lane_masonry(lane:int):
 	var y:=lane_y(lane)
@@ -172,7 +165,7 @@ func battlement():
 		draw_rect(Rect2(0,board_y+4,720,wall_height-4),Color("07122c58"))
 		draw_small_wall()
 		return
-	var target:=slot_at(pointer) if dragging else -1
+	var target:=slot_at(pointer,true) if dragging else -1
 	for lane in range(3):
 		lane_masonry(lane)
 	build_shortcuts()
@@ -198,26 +191,41 @@ func battlement():
 		var grade:=Color(C.RANK_COLOR[u.star])
 		var ink:=Color(C.GUARDS[u.kind].color)
 		foothold(p,GOLD if active else (TEAL if matchable else grade),false,lit)
-		var lift:float=(u.kick*35 if u.kick>0 else 0)+sin(t*3+i)*1.6
-		var height:=minf(pitch+1,71+2*u.star)
 		glow(p,50,Color(ink,.43))
 		if u.star>=3:
 			for side in [-1,1]:
 				mark(p+Vector2(side*35,4+6*sin(t*3+i+side)),5+u.star,grade)
+	# Keep bases, characters, badges and text in distinct draw passes.
+	# Atlas quads within each pass can share a single rendering command.
+	for i in range(game.board.size()):
+		var u=game.board[i]
+		if u==null or (drag==i and dragging):
+			continue
+		var p:=rowpos(i)
+		var lift:float=(u.kick*35 if u.kick>0 else 0)+sin(t*3+i)*1.6
+		var height:=minf(pitch+1,71+2*u.star)
 		sprite("elite" if u.star>=3 else "guard",u.kind,p-Vector2(0,4+lift),height)
+	for i in range(game.board.size()):
+		var u=game.board[i]
+		if u==null or (drag==i and dragging):
+			continue
+		var p:=rowpos(i)
 		var badge:=p+Vector2(-37,-pitch*.22)
-		gem(badge,16,INK)
-		gem(badge,13.5,grade)
-		label(str(u.star),badge.x,badge.y,18,INK,22)
+		glyph(BADGE,badge,Vector2(17,17),Color(C.RANK_COLOR[u.star]))
 		for n in range(game.marks[u.kind]):
 			gem(p+Vector2(38,9-11*n),5,TEAL)
-		if matchable:
-			label("合成",p.x,p.y+20,21,TEAL,86,5)
-		else:
+		if not game.pair(selected,i):
 			for j in range(u.star):
 				var spot:=p+Vector2((j-(u.star-1)*.5)*13,pitch*.28)
-				mark(spot,8,INK)
-				mark(spot,6,GOLD)
+				glyph(LEVEL_STAR,spot,Vector2(8,8),Color.WHITE)
+	for i in range(game.board.size()):
+		var u=game.board[i]
+		if u==null or (drag==i and dragging):
+			continue
+		var p:=rowpos(i)
+		label(str(u.star),p.x-37,p.y-pitch*.22,18,INK,22)
+		if game.pair(selected,i):
+			label("合成",p.x,p.y+20,21,TEAL,86,5)
 	for lane in range(3):
 		if game.blocked[lane]>0:
 			var x:=lane_x(lane)
@@ -225,6 +233,50 @@ func battlement():
 			var height:=h-COMMAND_HEIGHT-y
 			draw_rect(Rect2(x-108,y+12,216,height-14),Color("620d2773"))
 			label("封锁 %.1f"%game.blocked[lane],x,y+height*.5,26,RED,182,6)
+
+func hover_copy(src:int,dst:int) -> Array:
+	if dst<0 or src==dst:
+		return ["松开取消","守卫留在原位",BLUE]
+	var lane:int=game.ramp.lane(dst)
+	var route:String=LANE_NAMES[lane]
+	if game.pair(src,dst):
+		var verb:="冲击"+route
+		if game.cast_lane==lane:
+			verb="打断"+route+"施法"
+		elif game.blocked[lane]>0:
+			verb="解除"+route+"封锁"
+		return ["合成  %d 星"%(game.board[src].star+1),verb,TEAL]
+	if game.board[dst]==null:
+		return ["移至"+route,"前排射程更远" if game.ramp.row(dst)==0 else "移到空位",GOLD]
+	var other=game.board[dst]
+	return ["交换位置","%s · %d 星%s"%[route,other.star,C.GUARDS[other.kind].name],GOLD]
+
+func drag_preview():
+	var unit=game.board[drag]
+	var dst:=slot_at(pointer,true)
+	var copy:=hover_copy(drag,dst)
+	var tint:Color=copy[2]
+	var here:=rowpos(dst) if dst>=0 else pointer
+	var anchor:=Vector2(clampf(here.x,159,561),clampf(minf(board_y-73,here.y-111),170,board_y-70))
+	if dst>=0:
+		var r:=tile(dst).grow(-5)
+		draw_dashed_line(anchor+Vector2(0,36),Vector2(here.x,r.position.y),Color(tint,.86),4,12)
+		for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1),Vector2(1,1)]:
+			var point:Vector2=here+r.size*.5*corner
+			var line:=PackedVector2Array([point-Vector2(17*corner.x,0),point,point-Vector2(0,14*corner.y)])
+			draw_polyline(line,INK,8,true)
+			draw_polyline(line,tint,4,true)
+	else:
+		glow(here,62,Color(tint,.45))
+		gem(here,10,tint)
+	# A finger covers the destination. Keep the result and its effect above it.
+	panel(Rect2(anchor-Vector2(149,52),Vector2(298,104)),Color("091730f8"),tint,22,3)
+	var portrait:=anchor-Vector2(91,0)
+	glow(portrait,55,Color(tint,.25))
+	var preview_star:int=unit.star+int(game.pair(drag,dst))
+	sprite("elite" if preview_star>=3 else "guard",unit.kind,portrait,93)
+	label(copy[0],anchor.x+45,anchor.y-18,29,tint,177)
+	label(copy[1],anchor.x+45,anchor.y+19,21,CREAM,177)
 
 func next_column() -> int:
 	var best:=-1

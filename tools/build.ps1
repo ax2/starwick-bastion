@@ -10,7 +10,7 @@ $build = Join-Path $root "builds/$Stage"
 function Invoke-StarwickEngine {
     $hasError = $false
     $verified = $false
-    $isTest = $args -contains '--script'
+    $isTest = ($args -contains '--script') -and !($args -contains '--check-only')
     # A failed script may stop its coroutine before the SceneTree can quit.
     if ($isTest) { $args += @('--quit-after', '3600') }
     & $Godot --headless --path $game @args 2>&1 | ForEach-Object {
@@ -30,6 +30,7 @@ if (!$version -or $version -ne $apkVersion -or ($version -match '^0\.(\d+)\.0$' 
     throw "Android version $apkVersion ($apkCode) differs from project $version"
 }
 Invoke-StarwickEngine --import
+Invoke-StarwickEngine --check-only --script res://main.gd
 Invoke-StarwickEngine --script res://tests/rules.gd
 Invoke-StarwickEngine --script res://tests/controls.gd
 Invoke-StarwickEngine --script res://tests/storage.gd
@@ -45,6 +46,7 @@ Invoke-StarwickEngine --script res://tests/engravings.gd
 Invoke-StarwickEngine --script res://tests/links.gd
 Invoke-StarwickEngine --script res://tests/gallery.gd
 Invoke-StarwickEngine --script res://tests/rampart.gd
+Invoke-StarwickEngine --script res://tests/presentation.gd
 $win = Join-Path $build 'Windows'
 New-Item -Path $win -ItemType Directory -Force | Out-Null
 Invoke-StarwickEngine --export-release Windows "$win/StarwickBastion.exe"

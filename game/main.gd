@@ -173,6 +173,7 @@ func _draw():
 		draw_home()
 	else:
 		var jitter := Vector2(sin(t*146),cos(t*212))*shake if modal=="" else Vector2.ZERO
+		canvas_offset=jitter
 		draw_set_transform(jitter)
 		draw_field()
 		if game.state=="ready" and selected<0 and profile.p.equipped and trial!=Trials.Kind.DAILY:
@@ -180,6 +181,7 @@ func _draw():
 			panel(Rect2(111,board_y-135,498,74),NIGHT,TEAL,26)
 			icon(item[2],161,board_y-98,57)
 			label("迎战消耗   "+item[0],391,board_y-98,26,TEAL,397)
+		canvas_offset=Vector2.ZERO
 		draw_set_transform(Vector2.ZERO)
 	if modal!="":
 		veil()
@@ -893,7 +895,7 @@ func pointer_action(p: Vector2,id: int,action: int):
 	if id!=pointer_id:
 		return
 	pointer = p
-	if drag>=0 and game!=null and game.board[drag]!=null and p.distance_to(pin)>14:
+	if drag>=0 and game!=null and game.board[drag]!=null and p.distance_to(pin)>18:
 		dragging = true
 		selected = drag
 	if action==0:
@@ -910,7 +912,7 @@ func pointer_action(p: Vector2,id: int,action: int):
 		audio.play("select")
 		dispatch(key)
 	elif mode=="battle" and modal=="":
-		var dst := slot_at(p)
+		var dst := slot_at(p,moved)
 		if dst<0:
 			selected = -1
 			var lane:=clampi(floori((p.x-27)/222),0,2)

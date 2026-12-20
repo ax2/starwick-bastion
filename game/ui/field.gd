@@ -90,7 +90,7 @@ func process_effects(delta: float):
 func flare(pos: Vector2,ratio: float,radius: float,c: Color):
 	var alpha := 1.0-ratio
 	glow(pos,radius,Color(c,alpha*.79))
-	draw_arc(pos,1+radius*ratio*.8,0,TAU,40,Color(c,alpha),4,true)
+	ripple(pos,1+radius*ratio*.8,Color(c,alpha))
 	if theme_fx:
 		for j in range([0,5,11][quality]):
 			var point := pos+Vector2.UP.rotated(j*TAU/11+ratio*.4)*radius*(.1+ratio)*(.68+.25*sin(j*80))
@@ -142,8 +142,11 @@ func target_at(p: Vector2) -> int:
 			best = dist
 	return nearest
 
+var popups:=preload("res://ui/damage_popups.gd").new()
+
 func effects():
 	var active: Dictionary={}
+	popups.reset(game.cast_lane>=0)
 	for e in fx:
 		var a: float = e.age/e.life
 		var c := Color(C.GUARDS[e.kind].color) if e.get("kind",C.HERO_SOURCE)<C.HERO_SOURCE else GOLD
@@ -151,10 +154,10 @@ func effects():
 			"summon":
 				flare(rowpos(e.slot),a,74,c)
 			"merge":
-				var p := rowpos(e.slot)
-				var start:=p
-				p.x=lane_x(game.ramp.lane(e.slot))
-				draw_line(start,Vector2(p.x,lane_y(game.ramp.lane(e.slot))-12),Color(c,1-a),7,true)
+				var start:=rowpos(e.slot)
+				var lane:int=game.ramp.lane(e.slot)
+				var p:=Vector2(lane_x(lane),lane_y(lane)-5)
+				draw_line(start,p,Color(c,1-a),7,true)
 				var col := Rect2(p.x-92,114,184,p.y-114)
 				draw_rect(col,Color(c,(1-a)*.28))
 				for s in [-1,1]:
@@ -164,7 +167,7 @@ func effects():
 				glow(center,154,Color(c,.9-a*.82))
 				mark(center,42*(1-a),Color.WHITE)
 				flare(start,a,121,c)
-				label("%d 星  合成"%e.amount,p.x,p.y-63-40*a,28,Color(GOLD,1-a*.72),170,7)
+				label("%d 星  合成"%e.amount,p.x,p.y-30-40*a,28,Color(GOLD,1-a*.72),170,7)
 			"shot":
 				var from := rowpos(e.slot)-Vector2(0,22)
 				var dest := track(e.lane,e.p)
@@ -185,7 +188,7 @@ func effects():
 				note.y-=sin(a*PI)*28
 				glow(note,41,Color(c,.84*(1-a)))
 				mark(note,13*(1-a),c)
-				draw_arc(dest,30+18*a,0,TAU,18,Color(c,.7*(1-a)),3,true)
+				ripple(dest,30+18*a,Color(c,.7*(1-a)))
 			"arc":
 				bolt(track(e.x,e.y),track(e.lane,e.p),c,a)
 			"hit":
@@ -193,15 +196,8 @@ func effects():
 				if a<.45:
 					mark(p,(1-a)*23,Color.WHITE)
 				if show_damage:
-					var x: float = p.x+sin(e.id*42)*36
-					var y: float = maxf(119,p.y-18-64*a)
 					var ink := GOLD if e.affinity==1 else (BLUE if e.affinity==-1 else c.lightened(.26))
-					var amount := str(e.amount)
-					if e.affinity==1:
-						amount+="!"
-					elif e.affinity==-1:
-						amount="↓"+amount
-					label(amount,x,y,31 if e.affinity==1 else (26 if e.amount>=40 else 23),Color(ink,1-a*a),117,6)
+					popups.add(e,p,a,lane_y(e.lane),ink)
 			"hero":
 				active=e
 				hero_burst(e.hero,a)
@@ -232,6 +228,7 @@ func effects():
 				draw_rect(Rect2(0,0,720,h),Color(.95,.15,.1,(1.0-a)*.32))
 				flare(track(e.lane,1000),a,100,RED)
 
+	popups.paint(self)
 	if not active.is_empty() and game.cast_lane<0:
 		hero_title(active.hero,active.age/active.life)
 
@@ -276,29 +273,55 @@ func hero_title(which: int,a: float):
 		label(def.title+"   ·   "+def.name,p.x+116,p.y-23,22,CREAM,248,3)
 		label(def.skill,p.x+116,p.y+22,49,color,220,5)
 
-func monster(f):
-	var p := track(f.lane,f.p)
-	var size := 109 if f.kind in [3,5] else 97
-	var boss: bool = C.boss(f.kind)
-	if boss:
-		size = 159
-	var phase: float = t*6+f.id*1.93
-	p.x += sin(phase)*3
-	ground_shadow(p+Vector2(0,size*.37),Vector2(size*.44,12),Color("040c2777"))
-	p.y -= (13 if f.kind==2 else 6)*absf(sin(phase))
+var foe_centers:=PackedVector2Array()
+var foe_sizes:=PackedFloat32Array()
+
+func draw_wave():
+	var count:int=game.foes.size()
+	if foe_centers.size()<count:
+		foe_centers.resize(count)
+		foe_sizes.resize(count)
+	var front:=[0.0,0.0,0.0]
+	for i in range(count):
+		var f=game.foes[i]
+		front[f.lane]=maxf(front[f.lane],f.p)
+		var size:=159 if C.boss(f.kind) else (109 if f.kind in [3,5] else 97)
+		var p:=track(f.lane,f.p)
+		var phase:float=t*6+f.id*1.93
+		p.x+=sin(phase)*3
+		glyph(DISC,p+Vector2(0,size*.37),Vector2(size*.44,12),Color("040c2777"))
+		p.y-=(13 if f.kind==2 else 6)*absf(sin(phase))
+		foe_centers[i]=p
+		foe_sizes[i]=size
+		foe_aura(f,p,size)
+	for i in range(count):
+		var f=game.foes[i]
+		sprite("rift",f.kind,foe_centers[i],foe_sizes[i]+f.flash*50,Color(1.6,1.45,1.6) if f.flash>.055 else Color.WHITE)
+	for i in range(count):
+		foe_signs(game.foes[i],foe_centers[i],foe_sizes[i])
+	for lane in range(3):
+		if front[lane]>=810:
+			danger_bar(track(lane,992),front[lane]/1000.0)
+
+func foe_aura(f,p:Vector2,size:int):
 	if f.chill>0:
 		glow(p,size*.86,Color("64eafa"))
-		draw_arc(p,0.47*size,0,TAU,40,Color("aef9ff"),3,true)
+		glyph(RING,p,Vector2.ONE*size*.50,Color("aef9ff"))
 	if f.stun>0:
 		mark(p+Vector2(cos(t*11)*27,-size*.56),17,GOLD)
 	if f.venom>0 or f.burn>0:
 		for j in range(4):
 			var col := Color("abfe6e") if f.venom>0 else Color("ff7c2b")
 			mark(p+Vector2(sin(j*5+t*4)*37,34-fposmod(t*92+j*20,75)),8,col)
-	sprite("rift",f.kind,p,size+f.flash*50,Color(1.6,1.45,1.6) if f.flash>.055 else Color.WHITE)
-	var y := p.y-size*.54
+
+func foe_signs(f,p:Vector2,size:float):
+	var boss:bool=C.boss(f.kind)
 	if not boss:
-		meter(Rect2(p.x-36,y,72,11),f.hp/f.full,Color("ff5a63") if f.armor<=0 else Color("ffae52"))
+		var y:=p.y-size*.54
+		draw_texture_rect_region(BATTLE_MASKS,Rect2(p.x-36,y,72,11),BAR_BG)
+		var fill:float=68*clampf(f.hp/f.full,0,1)
+		if fill>1:
+			draw_texture_rect_region(BATTLE_MASKS,Rect2(p.x-34,y+2,fill,7),BAR_FG,Color("ff5a63") if f.armor<=0 else Color("ffae52"))
 	if f.kind==4:
 		mark(p+Vector2(-35,-24),9,TEAL)
 	if f.shell>0:
@@ -322,11 +345,6 @@ func monster(f):
 			var loc := p+Vector2(49*j,13+fposmod(t*83,18))
 			draw_polyline(PackedVector2Array([loc+Vector2(-9,-10),loc,loc+Vector2(9,-10)]),INK,7,true)
 			draw_polyline(PackedVector2Array([loc+Vector2(-9,-10),loc,loc+Vector2(9,-10)]),Color("eb96ff"),4,true)
-
-func ground_shadow(p: Vector2,radii: Vector2,c: Color):
-	draw_set_transform(p,0,radii)
-	draw_circle(Vector2.ZERO,1,c)
-	draw_set_transform(Vector2.ZERO)
 
 func header():
 	panel(Rect2(0,-15,720,117),Color("091a35f5"),Color("c18f45"),12,2)
@@ -393,7 +411,7 @@ func commands():
 	button("rampart",Rect2(376,y+50,130,84),"","mint" if lit and full else "blue")
 	label("扩建" if can_build else "阵地",441,y+76,25,CREAM,114,3)
 	label("%d / %d"%[game.board.size()-game.board.count(null),game.board.size()],441,y+108,21,CREAM,114)
-	if selected>=0 and game.board[selected]!=null:
+	if selected>=0 and not dragging and game.board[selected]!=null:
 		button("sell",Rect2(471,board_y-111,209,80),"回收 +%s"%game.refund(selected),"red",25)
 	if game.state=="ready":
 		button("start",Rect2(514,y+50,189,84),"迎战","mint",30)
@@ -469,13 +487,7 @@ func draw_field():
 		var x:=249+222*lane
 		var edge:=minf(lane_y(lane),lane_y(lane+1))
 		draw_dashed_line(Vector2(x,120),Vector2(x,edge-26),Color("e6f5ff45"),2,13)
-	var front := [0.0,0.0,0.0]
-	for f in game.foes:
-		monster(f)
-		front[f.lane]=maxf(front[f.lane],f.p)
-	for i in range(3):
-		if front[i]>=810:
-			danger_bar(track(i,992),front[i]/1000.0)
+	draw_wave()
 	if game.focus_id>=0:
 		for f in game.foes:
 			if f.id==game.focus_id:
@@ -495,8 +507,7 @@ func draw_field():
 		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)
 		label(msg,360,board_y*.48+35,31,RED if boss else GOLD)
 	if drag>=0 and dragging and game.board[drag]!=null:
-		glow(pointer,100,GOLD)
-		sprite("elite" if game.board[drag].star>=3 else "guard",game.board[drag].kind,pointer-Vector2(0,28),133)
+		drag_preview()
 
 func draw_forecast():
 	var y := board_y*.52

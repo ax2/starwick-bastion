@@ -34,20 +34,27 @@ var tip_time := 0.0
 var tip_at := 0.0
 var theme_fx := true
 var quality := 2
-var bloom: GradientTexture2D
+const BATTLE_MASKS=preload("res://ui/glyphs.svg")
+const STAR=Rect2(16,16,128,128)
+const DIAMOND=Rect2(176,16,128,128)
+const DISC=Rect2(336,16,128,128)
+const LIGHT=Rect2(496,16,128,128)
+const CROSS=Rect2(656,16,128,128)
+const RING=Rect2(816,16,128,128)
+const PLATFORM=Rect2(16,176,224,108)
+const VACANT=Rect2(272,176,224,108)
+const LEVEL_STAR=Rect2(528,166,128,128)
+const BADGE=Rect2(672,166,128,128)
+const BAR_BG=Rect2(16,330,144,22)
+const BAR_FG=Rect2(192,334,136,14)
+const SHARD=Rect2(458,298,160,80)
+const FACET=Rect2(650,298,160,80)
+const RIPPLE=Rect2(852,300,76,76)
+const BUBBLE=Rect2(938,300,76,76)
+var canvas_offset:=Vector2.ZERO
 
 func init_canvas():
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0,0.28,0.65,1.0])
-	grad.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.58),Color(1,1,1,0.13),Color(1,1,1,0)])
-	bloom = GradientTexture2D.new()
-	bloom.width = 128
-	bloom.height = 128
-	bloom.gradient = grad
-	bloom.fill = GradientTexture2D.FILL_RADIAL
-	bloom.fill_from = Vector2(0.5,0.5)
-	bloom.fill_to = Vector2(1.0,0.5)
 	fit_screen()
 	get_viewport().size_changed.connect(fit_screen)
 
@@ -102,23 +109,29 @@ func label(msg: String,x: float,y: float,size: int,color:=CREAM,width:=700.0,out
 		draw_string_outline(FACE,pos,msg,HORIZONTAL_ALIGNMENT_LEFT,-1,actual,outline,Color("081430"))
 	draw_string(FACE,pos,msg,HORIZONTAL_ALIGNMENT_LEFT,-1,actual,color)
 
+func glyph(region:Rect2,p:Vector2,half:Vector2,c:Color):
+	draw_texture_rect_region(BATTLE_MASKS,Rect2(p-half,half*2),region,c)
+
+func disc(p:Vector2,r:float,c:Color):
+	if r>0:
+		glyph(DISC,p,Vector2.ONE*r,c)
+
+func ripple(p:Vector2,r:float,c:Color):
+	if r>0:
+		var mask:=BUBBLE if r<12 else (RIPPLE if r<46 else RING)
+		glyph(mask,p,Vector2.ONE*(r*1.1 if r<46 else r),c)
+
 func glow(p: Vector2,r: float,c: Color):
-	if theme_fx and quality>0:
-		draw_texture_rect(bloom,Rect2(p-Vector2.ONE*r,Vector2.ONE*2*r),false,c)
+	if theme_fx and quality>0 and r>0:
+		glyph(LIGHT,p,Vector2.ONE*r,c)
 
 func mark(p: Vector2,r: float,c: Color):
-	# A fading particle can shrink below the triangulator's precision.
-	if r<1.0:
-		return
-	var pts := PackedVector2Array()
-	for i in range(8):
-		pts.append(p + Vector2.UP.rotated(i*PI/4)*r*(0.31 if i%2 else 1.0))
-	draw_colored_polygon(pts,c)
+	if r>=1.0:
+		glyph(STAR,p,Vector2.ONE*r,c)
 
 func gem(p: Vector2,r: float,c: Color):
-	if r<1.0:
-		return
-	draw_colored_polygon(PackedVector2Array([p+Vector2.UP*r,p+Vector2.RIGHT*r,p+Vector2.DOWN*r,p+Vector2.LEFT*r]),c)
+	if r>=1.0:
+		glyph(DIAMOND,p,Vector2.ONE*r,c)
 
 func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 	if group=="leader":

@@ -285,6 +285,18 @@ func rampart_case():
 	app.selected=2
 	b.board[21]=b.new_unit(2,3)
 	await save_frame("wall_merge")
+	app.pointer_action(app.rowpos(2),1,1)
+	app.pointer_action(app.rowpos(21),1,0)
+	await save_frame("drag_merge")
+	app.pointer_action(app.rowpos(14),1,0)
+	await save_frame("drag_swap")
+	app.pointer_action(app.rowpos(21),1,-1)
+	app._process(.12)
+	await save_frame("merge_release")
+	app.pointer_action(app.rowpos(9),1,1)
+	app.pointer_action(app.rowpos(2),1,0)
+	await save_frame("drag_move")
+	app.pointer_action(app.rowpos(2),1,-1)
 
 func linked_case():
 	# Post-match profile and deterministic test board to view all four new FX.
