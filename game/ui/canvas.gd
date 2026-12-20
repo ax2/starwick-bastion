@@ -2,24 +2,8 @@ extends Node2D
 
 const C = preload("res://core/catalog.gd")
 const FACE = preload("res://fonts/StarwickSC.ttf")
-const CONTRACTS = preload("res://art/oaths.png")
-const SEA = preload("res://art/voyage.png")
-const ISLES = preload("res://art/isles.png")
-const SOLAR = preload("res://art/dawnstars.png")
-const LUNAR = preload("res://art/moonstars.png")
-const COG = preload("res://art/gearstars.png")
-const SKY = preload("res://art/citadel.png")
-const ROAD = preload("res://art/pass.png")
-const FROZEN = preload("res://art/glacier.png")
-const SUNSPIRE = preload("res://art/sunspire.png")
-const SANDPACK = preload("res://art/sandpack.png")
-const LAVA = preload("res://art/caldera.png")
-const VANGUARD = preload("res://art/vanguard.png")
-const ASCENDED = preload("res://art/ascended.png")
-const PORTRAITS = preload("res://art/portraits.png")
-const FRIEND = preload("res://art/guard.png")
-const RIFT = preload("res://art/rift.png")
-const ITEMS = preload("res://art/relics.png")
+const Gallery=preload("res://ui/gallery.gd")
+var gallery:=Gallery.new()
 const INK = Color("091632")
 const NIGHT = Color("101e3c")
 const GOLD = Color("ffdc8b")
@@ -155,7 +139,7 @@ func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 		var origin := p-full.size*factor*.5
 		for src in ([Rect2(0,475,544,split-475),Rect2(0,split,475,1024-split)] if idx==3 else [Rect2(544,475,463,split-475),Rect2(475,split,532,1024-split)]):
 			var dst := Rect2(origin+(src.position-full.position)*factor,src.size*factor)
-			draw_texture_rect_region(VANGUARD,dst,src,tint)
+			draw_texture_rect_region(gallery.sheet("vanguard"),dst,src,tint)
 		return
 	var key := group+str(idx)
 	if not sprites.has(key):
@@ -176,7 +160,7 @@ func sprite(group: String,idx: int,p: Vector2,sz: float,tint:=Color.WHITE):
 			rect.position.x = [0,311,627,924][col]
 			rect.size.x = [311,316,297,330][col]
 		var atlas := AtlasTexture.new()
-		atlas.atlas = {"oath":CONTRACTS,"vanguard":VANGUARD,"sand":SANDPACK,"solar":SOLAR,"lunar":LUNAR,"cog":COG,"isle":ISLES,"guard":FRIEND,"rift":RIFT,"item":ITEMS,"portrait":PORTRAITS,"elite":ASCENDED}[group]
+		atlas.atlas=gallery.sheet(group)
 		atlas.region = rect
 		atlas.filter_clip = true
 		sprites[key] = atlas
@@ -242,8 +226,9 @@ func sky():
 	var bg := Rect2(Vector2(360,h*.5)-extent,extent*2)
 	draw_rect(bg,Color("060f26"))
 	var bleed: float = minf(100,maxf(0,position.y/scale.y))
-	var width := maxf(720,(h+bleed)*SKY.get_width()/SKY.get_height())
-	draw_texture_rect(SKY,Rect2(360-width/2,-bleed,width,h+bleed),false)
+	var city:=gallery.sheet("sky")
+	var width := maxf(720,(h+bleed)*city.get_width()/city.get_height())
+	draw_texture_rect(city,Rect2(360-width/2,-bleed,width,h+bleed),false)
 	if theme_fx:
 		for i in range([6,19,38][quality]):
 			var p := Vector2(fposmod(i*159.3+sin(t+i)*8,720),fposmod(i*277-t*12,h))

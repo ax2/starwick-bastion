@@ -47,6 +47,8 @@ godot --path game
 | 英雄与工坊 | 3 位英雄各 30 级、9 名守卫各 20 级、3 项研究、3 个天赋和 6 件遗物。可同时装备两件遗物。 |
 | 星港集市 | 只使用游戏金币。每日礼盒、轮换折扣、出战补给、离线矿场与成就奖励。无联网和真实支付。 |
 
+**启动和画面**　启动时会短暂显示三位英雄的开场插画，进入游戏后可在「设置 → 制作名单 → 开场原画」查看全图。战场和星盘分批载入。进入战斗未载完时，当前界面优先使用需要的贴图。移动系统发出低内存通知后，游戏释放闲置贴图缓存。
+
 **战场反馈**　金色数字带 `!` 表示明显克制，`↓` 代表伤害受抵抗。城墙上的红色警示会标出即将被突破的路线。暂停后打开「战况」，或在结算页选择「查看战报」，可查阅有效伤害、强化、航线和每路突破次数。
 
 失败后战报默认打开「失守分析」。点某一路查看造成损失最多的敌人和克制建议，重复点选恢复自动分析。突破与首领施法分开计入，城墙修复后仍能追踪此前的损失。常规结算后可以从这里调整阵容，再战时生效。旧版续战记录没有敌种明细，分析从升级后的续战波次计起。
@@ -94,6 +96,7 @@ godot --headless --path game --script res://tests/defense.gd
 godot --headless --path game --script res://tests/oaths.gd -- --simulate
 godot --headless --path game --script res://tests/engravings.gd
 godot --headless --path game --script res://tests/links.gd
+godot --headless --path game --script res://tests/gallery.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
 godot --headless --path game --script res://tests/voyage.gd -- --simulate

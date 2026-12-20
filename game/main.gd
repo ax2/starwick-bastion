@@ -27,8 +27,10 @@ func _ready():
 	get_tree().auto_accept_quit = false
 	get_tree().quit_on_go_back = false
 	init_canvas()
-	add_child(audio)
 	profile = Profile.new(save_file)
+	if DisplayServer.get_name()!="headless" and save_file!="":
+		gallery.prepare_home()
+	add_child(audio)
 	if DisplayServer.get_name()!="headless" or save_file=="":
 		update_market_time()
 	var p = profile.p
@@ -52,6 +54,18 @@ func _ready():
 			modal="restore"
 		else:
 			notify_player("战斗记录无法读取，主城进度已保留",h*.6)
+
+	warm_battle()
+
+func warm_battle():
+	if DisplayServer.get_name()=="headless" or save_file=="":
+		return
+	var area: int=pending.region if pending!=null else region
+	var team: Array=pending.lineup if pending!=null else Growth.party(profile.p)
+	gallery.prepare_arena(area,team)
+
+func _exit_tree():
+	gallery.finish()
 
 func apply_quality():
 	Engine.max_fps = [30,45,60][quality]
@@ -88,6 +102,7 @@ func select_stage(id: int):
 		return
 	current_stage = id
 	region = Campaign.region(id)
+	warm_battle()
 	modal = ""
 	remember()
 
@@ -128,6 +143,8 @@ func done():
 
 func _process(delta):
 	t += delta
+	if not gallery.queue.is_empty() or not gallery.jobs.is_empty():
+		gallery.pump()
 	if modal in ["market","trials"]:
 		update_market_time()
 	tip_time = maxf(0,tip_time-delta)
@@ -241,6 +258,18 @@ func draw_panel():
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
 		return
+	if modal=="key_art":
+		var art:=gallery.sheet("dawn")
+		var width:=minf(720.0,h*art.get_width()/art.get_height())
+		var size:=Vector2(width,width*art.get_height()/art.get_width())
+		var top:=cy-size.y*.5
+		draw_rect(Rect2(-1800,-1000,4320,h+2000),Color("060d1f"))
+		draw_texture_rect(art,Rect2(Vector2(360,cy)-size*.5,size),false)
+		label("星 炬 堡 垒",360,top+size.y*.859,61,CREAM,612,12)
+		label("S T A R W I C K    B A S T I O N",360,top+size.y*.915,21,GOLD,580,5)
+		label("点击画面返回",360,top+size.y*.967,20,BLUE,527,4)
+		interactive("back",Rect2(-500,-500,1720,h+1000))
+		return
 	if modal=="help":
 		manual_panel(cy)
 		return
@@ -319,7 +348,8 @@ func draw_panel():
 		"credits":
 			for i in range(4):
 				label(["Starwick Bastion   v%s   ·   MIT"%ProjectSettings.get_setting("application/config/version"),"引擎   Godot 4.6.2   ·   godotengine.org/license","字体   Noto Sans SC 子集   ·   SIL OFL 1.1","美术   ImageGen      音乐   Starwick"][i],360,y+184+55*i,24,CREAM,548)
-			button("to_settings",Rect2(115,y+395,490,82),"返回设置","blue")
+			button("key_art",Rect2(90,y+395,260,82),"开场原画","gold",26)
+			button("to_settings",Rect2(370,y+395,260,82),"返回设置","blue",26)
 		"outcome":
 			if trial==Trials.Kind.ENDLESS:
 				icon(4,360,y+209,132)
@@ -654,6 +684,7 @@ func dispatch(key: String):
 		"back": go_back()
 		"resume": modal = ""
 		"credits": modal = "credits"
+		"key_art": modal = "key_art"
 		"to_settings": modal = "settings"
 		"exit": get_tree().quit()
 		"speed": speed = 2 if speed==1 else 1
@@ -746,6 +777,8 @@ func go_back():
 		modal="formation"
 	elif modal=="marks":
 		modal=marks_origin
+	elif modal=="key_art":
+		modal = "credits"
 	elif modal=="credits":
 		modal = "settings"
 	elif modal=="outcome":
@@ -763,7 +796,16 @@ func go_back():
 		open_info("exit")
 
 func _notification(what):
-	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+	if what==NOTIFICATION_OS_MEMORY_WARNING:
+		sprites.clear()
+		var keep:=["item"]
+		if mode=="battle" and game!=null:
+			keep.append_array([Gallery.ARENAS[game.region],"guard","vanguard","elite","rift","sand"])
+		else:
+			keep.append_array(["sky","portrait","isle","oath"])
+		gallery.trim(keep)
+		queue_redraw()
+	elif what==NOTIFICATION_WM_CLOSE_REQUEST:
 		get_tree().quit()
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		go_back()

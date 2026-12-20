@@ -527,7 +527,7 @@ func onboarding():
 
 func draw_field():
 	var road := Rect2(0,0,720,board_y+16)
-	draw_texture_rect([ROAD,FROZEN,LAVA,SUNSPIRE][game.region],road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
+	draw_texture_rect(gallery.sheet(Gallery.ARENAS[game.region]),road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
 	motes()
 	hazard()
 	for x in [264,456]:

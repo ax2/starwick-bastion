@@ -25,7 +25,7 @@ func trials_menu(cy: float):
 		var color := Color(["79e9ff","ff9c88","f7ce79"][j])
 		panel(r,Color("274372") if pressed=="trial"+str(j+1) else Color("172d50"),color,22,2)
 		var draw_r := Rect2(72,v-93,127,181)
-		draw_texture_rect([ROAD,LAVA,FROZEN][j],draw_r,false,Color("93a7cc"))
+		draw_texture_rect(gallery.sheet(Gallery.ARENAS[[0,2,1][j]]),draw_r,false,Color("93a7cc"))
 		glow(draw_r.get_center(),77,Color(color,.75))
 		if j==2:
 			sprite("leader",day%3,draw_r.get_center(),118)

@@ -19,7 +19,7 @@ func sea_line(a: Vector2,b: Vector2,side: int):
 func voyage_menu():
 	var foot := h-449.0
 	var full := foot*1.08
-	draw_texture_rect(SEA,Rect2(0,0,720,full),false)
+	draw_texture_rect(gallery.sheet("sea"),Rect2(0,0,720,full),false)
 	var points := [Vector2(517,full*.54),Vector2(191,full*.36),Vector2(562,full*.194)]
 	var origin := Vector2(149,full*.799)
 	for i in range(3):
@@ -59,7 +59,7 @@ func voyage_menu():
 
 func route_menu(cy: float):
 	var y := cy-510
-	draw_texture_rect(SEA,Rect2(0,0,720,h),false,Color("52678a"))
+	draw_texture_rect(gallery.sheet("sea"),Rect2(0,0,720,h),false,Color("52678a"))
 	panel(Rect2(29,y,662,1020),Color("081b37f4"),GOLD,31,3)
 	label("选 择 航 线",360,y+70,42,GOLD)
 	label("%s    ·    第 %d 阶    ·    已守住 %d 波"%[Voyage.SECTORS[game.region],game.depth,game.wave],360,y+137,25,CREAM)
