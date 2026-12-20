@@ -1,11 +1,10 @@
 extends RefCounted
 
-# Stable indices keep every pre-v0.22 guard on its original lane. New cells
-# are appended in construction order. Removing an empty extra cell does
-# not change any remaining defender's coordinates within its lane.
+# START also describes legacy nine-slot and two-rank boards. Keep the
+# relative order of surviving cells, then append new ones in build order.
 const WIDTH:=6
 const HEIGHT:=4
-const BASE:=12
+const BASE:=12   # Number of free positions, independent of current shape.
 const LIMIT:=WIDTH*HEIGHT
 const START=[
 	Vector2i(0,0),Vector2i(2,0),Vector2i(5,0),
@@ -13,21 +12,46 @@ const START=[
 	Vector2i(1,1),Vector2i(2,1),Vector2i(4,1),
 	Vector2i(1,0),Vector2i(3,0),Vector2i(4,0)
 ]
+var withdrawn:=0
+var originals:=BASE
 var cells:=START.duplicate()
 var extra:=[]
 var heights:=[2,2,2,2,2,2]
 var rows:=2
 var lane_rows:=[2,2,2]
 
-static func valid(history: Variant) -> bool:
-	if not history is Array or history.size()>LIMIT-BASE:
+# Bit i means the original second-row slot of column i was removed.
+# If rebuilt, its replacement is recorded in extra like any other cell.
+func _init(mask:=0):
+	withdrawn=mask
+	if not mask:
+		return
+	for i in range(cells.size()-1,-1,-1):
+		var c:Vector2i=cells[i]
+		if c.y==1 and mask & (1<<c.x):
+			cells.remove_at(i)
+			heights[c.x]=1
+	originals=cells.size()
+	for col in [0,2,4]:
+		refresh(col)
+
+static func retained(mask:int) -> int:
+	var size:=BASE
+	for col in range(WIDTH):
+		size-=(mask>>col)&1
+	return size
+
+static func valid(history: Variant,mask:Variant=0) -> bool:
+	if not mask is int or mask<0 or mask>=(1<<WIDTH):
+		return false
+	if not history is Array or history.size()>LIMIT-retained(mask):
 		return false
 	var counts:=[0,0,0,0,0,0]
 	for col in history:
 		if not col is int or col<0 or col>=WIDTH:
 			return false
 		counts[col]+=1
-		if counts[col]>HEIGHT-2:
+		if counts[col]>HEIGHT-2+((mask>>col)&1):
 			return false
 	return true
 
@@ -50,10 +74,11 @@ func can_add(col: int) -> bool:
 
 static func invested(count:int) -> int:
 	# 12 + 16 + ... + (12 + 4 * (count - 1)).
-	return count*(10+2*count)
+	return count*(10+2*count) if count>0 else 0
 
 func price() -> int:
-	return invested(extra.size()+1)-invested(extra.size())
+	var n:=cells.size()-BASE
+	return invested(n+1)-invested(n)
 
 func add(col: int) -> bool:
 	if not can_add(col):
@@ -72,15 +97,16 @@ func refresh(col:int) -> void:
 func end_slot(col:int) -> int:
 	if col<0 or col>=WIDTH or heights[col]<=2:
 		return -1
-	return BASE+extra.rfind(col)
+	return originals+extra.rfind(col)
 
 func rebate() -> int:
-	return invested(extra.size())-invested(extra.size()-1) if not extra.is_empty() else 0
+	var n:=cells.size()-BASE
+	return invested(n)-invested(n-1)
 
 func remove_end(col:int) -> int:
 	var slot:=end_slot(col)
 	if slot>=0:
-		extra.remove_at(slot-BASE)
+		extra.remove_at(slot-originals)
 		cells.remove_at(slot)
 		heights[col]-=1
 		refresh(col)
@@ -112,7 +138,7 @@ func lane_vacancy(board:Array,route:int) -> int:
 	return best
 
 func vacancy(board: Array) -> int:
-	for index in range(board.size()-1,BASE-1,-1):
+	for index in range(board.size()-1,originals-1,-1):
 		if board[index]==null:
 			return index
 	return board.find(null)

@@ -91,9 +91,9 @@ func protection():
 	var ui:Array=b.events.duplicate(true)
 	var wallet:int=b.mana
 	plan.begin(b)
-	expect(plan.minimum==[4,2,2,2,2,3],"remove only empty tails")
+	expect(plan.minimum==[4,1,1,2,1,3],"remove only empty tails")
 	expect(not plan.resize_column(0,-1) and not plan.resize_column(5,-1),"protect deployed units")
-	expect(plan.stage(plan.minimum),"preview reclaim all")
+	expect(plan.stage(plan.trim_extensions()),"reclaim third and fourth rows")
 	# A stale order must not remove a newly occupied slot.
 	b.board[13]=b.new_unit(2)
 	expect(not plan.apply(b) and b.mana==wallet and b.board.size()==18,"recheck occupancy on submission")

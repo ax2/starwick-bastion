@@ -223,7 +223,60 @@ func check():
 	await deployment_case()
 	await dispatch_case()
 	await construction_case()
+	await compact_case()
 	quit()
+
+func compact_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=0
+	app.ui_seed=223
+	app.auto_skill=false
+	app.dispatch("battle")
+	var b=app.game
+	app.dispatch("rampart")
+	app.dispatch("multi_wall")
+	app.dispatch("compact_wall")
+	await save_frame("compact_plan")
+	app.dispatch("apply_plan")
+	app._process(.18)
+	app.tip_time=0
+	await save_frame("compact7")
+	if b.board.size()!=7 or not b.move(b.ramp.cells.find(Vector2i(3,1)),b.ramp.cells.find(Vector2i(3,0))):
+		push_error("Cannot change rows")
+	app.dispatch("rampart")
+	app.dispatch("multi_wall")
+	app.dispatch("compact_wall")
+	app.dispatch("apply_plan")
+	app._process(.18)
+	app.tip_time=0
+	await save_frame("compact6")
+	if b.board.size()!=6 or b.mana!=36 or app.wall_height!=103:
+		push_error("Cannot minimize front")
+	app.dispatch("rampart")
+	app.dispatch("grow_col0")
+	await save_frame("free_slot")
+	app.dispatch("back")
+	app.dispatch("start")
+	for n in range(135):
+		app._process(1.0/30)
+	await save_frame("compact_live")
+	app.dispatch("rampart")
+	app.dispatch("multi_wall")
+	for col in [0,0,0,1,1,1]:
+		app.dispatch("raise_wall"+str(col))
+	await save_frame("free_stack")
+	var mana:int=b.mana
+	app.dispatch("apply_plan")
+	app._process(.12)
+	app.tip_time=0
+	await save_frame("flex12")
+	if b.board.size()!=12 or b.mana!=mana or b.ramp.heights!=[4,4,1,1,1,1]:
+		push_error("Free stacking failed")
+	app.dispatch("summon")
+	app._process(.25)
+	await save_frame("stack_summon")
 
 func construction_case():
 	app.home()

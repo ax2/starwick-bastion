@@ -387,6 +387,9 @@ func commands():
 		var data=C.GUARDS[u.kind]
 		info="%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint]
 		hint_color=Color(data.color)
+	elif full and game.board.size()<Game.Rampart.BASE:
+		info="点扩建，还可免费增加 %d 个阵位"%(Game.Rampart.BASE-game.board.size())
+		hint_color=TEAL
 	elif folded:
 		info="拖动召唤补位    ·    点城墙展开阵地"
 		if full:
@@ -479,11 +482,24 @@ func onboarding():
 		var end := rowpos(opening[0])
 		for k in opening:
 			panel(tile(k).grow(2),Color.TRANSPARENT,GOLD,16,4)
+		# The pair may span occupied tiles, slots or the free-build shortcut.
+		# Keep the guide above the battlement on wide horizontal drags.
 		var a:=start.lerp(end,.17)
 		var b:=start.lerp(end,.83)
-		draw_line(a,b,INK,10,true)
-		draw_line(a,b,GOLD,4,true)
-		var p:=a.lerp(b,period)
+		if absf(start.x-end.x)>84:
+			var top:=board_y-35
+			var reach:float=signf(end.x-start.x)
+			a=Vector2(start.x+10*reach,top)
+			b=Vector2(end.x-10*reach,top)
+			for target in [start,end]:
+				var x:float=target.x
+				var y:float=top+13+4*sin(6*t)
+				var tip:=PackedVector2Array([Vector2(x-13,y-6),Vector2(x,y+4),Vector2(x+13,y-6)])
+				draw_polyline(tip,INK,10,true)
+				draw_polyline(tip,GOLD,5,true)
+		draw_line(a,b,INK,9,true)
+		draw_line(a,b,GOLD,3,true)
+		var p:=a.lerp(b,.16+.84*period)
 		var dir:=b.direction_to(a)
 		var arrow:=PackedVector2Array([p+dir.rotated(-.65)*24,p,p+dir.rotated(.65)*24])
 		draw_polyline(arrow,INK,12,true)

@@ -14,7 +14,7 @@ static func capture(g) -> String:
 	return encode(snapshot(g))
 
 static func snapshot(g) -> Dictionary:
-	var data := {"schema":1,"columns":g.ramp.extra.duplicate(),"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
+	var data := {"schema":1,"withdrawn":g.ramp.withdrawn,"columns":g.ramp.extra.duplicate(),"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
 		"level":g.tactics.level,"energy":g.tactics.energy,"buff":g.tactics.buff,"uses":g.tactics.uses,
 		"auto":g.tactics.automatic,"cards":g.tactics.earned,"audit":g.audit.snapshot(),"ambush":g.ambush.snapshot()}
 	for name in INTS+FLOATS+ARRAYS:
@@ -100,9 +100,9 @@ static func valid(data: Dictionary) -> bool:
 		limit=4*int(past/20.0)+clampi(past%20-15,0,4)
 	if raid[2]>1 or raid[0]+raid[1]>limit or (raid[2]!=0 and (raid[0]+raid[1])!=0):
 		return false
-	if not Game.Rampart.valid(data.get("columns")):
+	if not Game.Rampart.valid(data.get("columns"),data.get("withdrawn",0)):
 		return false
-	var capacity:int=Game.Rampart.BASE+data.columns.size()
+	var capacity:int=Game.Rampart.retained(data.get("withdrawn",0))+data.columns.size()
 	if not data.get("board") is Array or data.board.size()!=capacity or data.board.count(null)==capacity:
 		return false
 	for unit in data.board:
@@ -123,7 +123,7 @@ static func restore(raw: String):
 	if data is Dictionary and data.get("schema")==1:
 		if not data.has("ambush"):
 			data.ambush=[0,0,1]
-		if not data.has("columns") and data.get("board") is Array and data.board.size()==9:
+		if not data.has("columns") and data.get("withdrawn",0)==0 and data.get("board") is Array and data.board.size()==9:
 			data.columns=[]
 			data.board.resize(Game.Rampart.BASE)
 		# v0.19 and earlier tracked only the four original combinations.
@@ -159,6 +159,7 @@ static func restore(raw: String):
 	Game.Trials.setup(g,data.kind,data.start_day,data.depth)
 	for key in INTS+FLOATS+ARRAYS:
 		g.set(key,data[key])
+	g.ramp=Game.Rampart.new(data.get("withdrawn",0))
 	for col in data.columns:
 		g.ramp.add(col)
 	g.audit.restore(data.audit)

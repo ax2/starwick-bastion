@@ -27,7 +27,7 @@ var reclaim_col:=-1
 
 var pitch:float:
 	get:
-		if game==null or game.ramp.rows==2:
+		if game==null or game.ramp.rows<=2:
 			return 84.0
 		return 78.0 if game.ramp.rows==3 else 73.0
 
@@ -48,7 +48,8 @@ func lane_y(lane:int) -> float:
 func road_height() -> float:
 	if folded:
 		return board_y
-	return h-COMMAND_HEIGHT-19.0-2*pitch
+	var minimum:=mini(2,game.ramp.lane_rows.min())
+	return h-COMMAND_HEIGHT-19.0-minimum*pitch
 
 func lane_x(lane: int) -> float:
 	return 138+222*lane
@@ -169,10 +170,13 @@ func build_shortcuts():
 		var ink:=TEAL if game.mana>=game.ramp.price() else BLUE
 		panel(r.grow(-4),Color("173c4e9c") if pressed!=key else Color("245f76"),Color(ink,.43),13)
 		label("扩建",p.x,p.y-11,18,ink,84,3)
-		icon(1,p.x-17,p.y+12,23)
-		label(str(game.ramp.price()),p.x+10,p.y+12,20,ink,51,3)
-		if row+1<game.ramp.lane_rows[lane]:
-			var anchor:=p+Vector2(0,pitch)
+		if game.ramp.price()>0:
+			icon(1,p.x-17,p.y+12,23)
+			label(str(game.ramp.price()),p.x+10,p.y+12,20,ink,51,3)
+		else:
+			label("免费",p.x,p.y+12,20,ink,82,3)
+		for gap in range(1,game.ramp.lane_rows[lane]-row):
+			var anchor:=p+Vector2(0,pitch*gap)
 			gem(anchor,13,Color("557290ac"))
 			gem(anchor,8,INK)
 
@@ -461,11 +465,15 @@ func rampart_menu(cy:float):
 			action="撤回    +%d"%game.ramp.rebate()
 			key="remodel_cell"
 			currency=1
+			if game.ramp.rebate()==0:
+				detail="前 12 位免费，撤回时不返还晶石"
+				action="免费撤回"
+				currency=-1
 	elif build_col>=0:
 		var cost:int=game.ramp.price()
 		info="%s    ·    第 %d 排新增 1 个空位"%[build_name(build_col),game.ramp.heights[build_col]+1]
-		detail="点 + 选列    ·    前排射程更远    ·    战斗已暂停"
-		if game.ramp.extra.size()>0:
+		detail="点 + 选列    ·    多列调整可收至单排"
+		if game.ramp.rows>2:
 			detail="点 + 选列    ·    点「移 / 退」可调整末排空位"
 		if game.mana<cost:
 			detail="还差 %d 晶石，击退敌军或回收守卫可获得晶石"%(cost-game.mana)
@@ -474,6 +482,10 @@ func rampart_menu(cy:float):
 		action="扩建    %d"%cost
 		key="build_cell"
 		currency=1
+		if cost==0:
+			detail="还有 %d 个免费阵位可用，可选任一未满列"%(Game.Rampart.BASE-game.board.size())
+			action="免费扩建"
+			currency=-1
 	label(info,360,y+791,27,GOLD,599)
 	label(detail,360,y+851,23,ink,597)
 	if action=="":

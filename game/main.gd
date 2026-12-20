@@ -748,7 +748,7 @@ func dispatch(key: String):
 				if game.remodel(reclaim_col,build_col):
 					Game.Rampart.reindex_effects(fx,old_slot)
 					if build_col==-1:
-						confirm_wall_change("撤回阵位    晶石 +%d"%credit)
+						confirm_wall_change("撤回阵位    晶石 +%d"%credit if credit>0 else "已撤回免费阵位")
 					else:
 						confirm_wall_change("阵位已移至"+build_name(build_col))
 		"summon":

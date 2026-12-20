@@ -8,6 +8,8 @@ func handle(key:String,g):
 	elif key=="fit_budget":
 		stage(balanced(g.mana))
 	elif key=="return_all":
+		stage(trim_extensions())
+	elif key=="compact_wall":
 		stage(minimum)
 	elif key=="reset_wall":
 		stage(g.ramp.heights)
@@ -67,11 +69,12 @@ func paint(v,cy:float):
 		v.button("raise_wall"+str(col),Rect2(x-46,y+244,92,78),"+" if up else "已满","mint" if up else "off",32 if up else 20)
 		for row in range(Wall.HEIGHT):
 			cell(v,col,row,x,y+375+86*row)
-		var reason:="基础" if minimum[col]==2 else "驻守"
+		var reason:="首排" if minimum[col]==1 else "驻守"
 		v.button("trim_wall"+str(col),Rect2(x-46,y+685,92,78),"−" if down else reason,"blue" if down else "off",32 if down else 20)
-	v.button("fit_budget",Rect2(55,y+789,209,75),"按余额扩建","blue" if remaining!=proposal else "off",24)
-	v.button("return_all",Rect2(272,y+789,209,75),"收回空位","blue" if minimum!=proposal else "off",24)
-	v.button("reset_wall",Rect2(489,y+789,176,75),"恢复原状","dark" if changed else "off",24)
+	v.button("fit_budget",Rect2(48,y+789,175,78),"按余额扩建","blue" if remaining!=proposal else "off",23)
+	v.button("return_all",Rect2(230,y+789,151,78),"收至两排","blue" if trim_extensions()!=proposal else "off",23)
+	v.button("compact_wall",Rect2(388,y+789,155,78),"最少阵位","mint" if minimum!=proposal else "off",23)
+	v.button("reset_wall",Rect2(550,y+789,122,78),"复原","dark" if changed else "off",24)
 	var add:=0
 	var drop:=0
 	for col in range(Wall.WIDTH):
@@ -79,14 +82,16 @@ func paint(v,cy:float):
 		add+=maxi(0,delta)
 		drop+=maxi(0,-delta)
 	var info:="按 + 或 − 调整各列，驻守位置不会移动"
-	var hint:="调整期间战斗暂停，确认后才结算晶石"
+	var hint:="战斗已暂停    ·    每列 1 至 4 排，前 12 位免费"
 	var text:="确认调整"
 	if changed:
-		var cost:="免费移位"
+		var cost:="免费移位" if add==drop else "免费调整"
 		if payment!=0:
 			cost=("花费" if payment>0 else "退回")+" %d 晶石"%absi(payment)
 		info="新增 %d 位    ·    移出 %d 位    ·    %s"%[add,drop,cost]
-		hint="相同数量的空位可免费移到其他列"
+		hint="前 12 位免费，首排和已驻守位置保留"
+		if payment==0 and add==drop:
+			hint="相同数量的空位可免费移到其他列"
 		if after<0:
 			hint="晶石不足，可以减少新增位置或收回空位"
 		text="确认调整" if payment==0 else (("确认花费" if payment>0 else "确认退回")+"  %d"%absi(payment))

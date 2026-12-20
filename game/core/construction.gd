@@ -2,6 +2,8 @@ extends RefCounted
 
 const Wall=preload("res://core/rampart.gd")
 var origin:=[]
+var mask:=0
+var investment:=0
 var minimum:=[]
 var proposal:=[]
 var past:=[]
@@ -10,8 +12,8 @@ var removed:=[]
 # Consider every occupied cell, not just the tail. A unit on the fourth
 # row protects the empty third row underneath it, too.
 static func floors(g) -> Array:
-	var low:=[2,2,2,2,2,2]
-	for i in range(Wall.BASE,g.board.size()):
+	var low:=[1,1,1,1,1,1]
+	for i in range(g.board.size()):
 		if g.board[i]!=null:
 			var p:Vector2i=g.ramp.cells[i]
 			low[p.x]=maxi(low[p.x],p.y+1)
@@ -19,6 +21,8 @@ static func floors(g) -> Array:
 
 func begin(g):
 	origin=g.ramp.extra.duplicate()
+	mask=g.ramp.withdrawn
+	investment=Wall.invested(g.board.size()-Wall.BASE)
 	minimum=floors(g)
 	proposal=g.ramp.heights.duplicate()
 	past.clear()
@@ -37,7 +41,7 @@ static func capacity(heights:Array) -> int:
 
 func quote() -> int:
 	var count:=capacity(proposal)-Wall.BASE
-	return Wall.invested(count)-Wall.invested(origin.size())
+	return Wall.invested(count)-investment
 
 func stage(heights:Array) -> bool:
 	if not allowed(heights,minimum) or proposal==heights:
@@ -55,6 +59,12 @@ func resize_column(col:int,by:int) -> bool:
 	next[col]+=by
 	return stage(next)
 
+func trim_extensions() -> Array:
+	var result:=[]
+	for col in range(Wall.WIDTH):
+		result.append(maxi(minimum[col],mini(2,proposal[col])))
+	return result
+
 func undo():
 	if not past.is_empty():
 		proposal=past.pop_back()
@@ -63,7 +73,7 @@ func undo():
 # front first. No money or positions change until apply() succeeds.
 func balanced(mana:int) -> Array:
 	var next:=proposal.duplicate()
-	var limit:=Wall.invested(origin.size())+mana
+	var limit:=investment+mana
 	var n:=capacity(next)-Wall.BASE
 	while n<Wall.LIMIT-Wall.BASE and Wall.invested(n+1)<=limit:
 		var best:=-1
@@ -83,7 +93,7 @@ func balanced(mana:int) -> Array:
 
 func apply(g) -> bool:
 	removed.clear()
-	if not g.can_play() or g.ramp.extra!=origin or not allowed(proposal,floors(g)):
+	if not g.can_play() or g.ramp.withdrawn!=mask or g.ramp.extra!=origin or not allowed(proposal,floors(g)):
 		return false
 	var payment:=quote()
 	if g.ramp.heights==proposal or g.mana<payment:
@@ -91,16 +101,21 @@ func apply(g) -> bool:
 
 	# Build the replacement off the live board. Preserve the order of all
 	# retained entries, and preserve unit objects (attack timers and charges).
-	var wall:=Wall.new()
-	var board:Array=g.board.slice(0,Wall.BASE)
-	for i in range(Wall.BASE,g.board.size()):
+	var next_mask:=mask
+	for col in range(Wall.WIDTH):
+		if proposal[col]==1:
+			next_mask|=1<<col
+	var wall:=Wall.new(next_mask)
+	var board:=[]
+	for i in range(g.board.size()):
 		var p:Vector2i=g.ramp.cells[i]
 		if p.y<proposal[p.x]:
-			wall.add(p.x)
+			if i>=g.ramp.originals:
+				wall.add(p.x)
 			board.append(g.board[i])
 		else:
 			removed.append(i)
-	for row in range(2,Wall.HEIGHT):
+	for row in range(1,Wall.HEIGHT):
 		for col in range(Wall.WIDTH):
 			if proposal[col]>row and wall.heights[col]==row:
 				wall.add(col)
