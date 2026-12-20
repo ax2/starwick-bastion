@@ -219,7 +219,46 @@ func check():
 	await mark_case()
 	await linked_case()
 	await rampart_case()
+	await ambush_case()
 	quit()
+
+func ambush_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	var stars=app.profile.p.stars.duplicate()
+	stars[18]=2
+	app.profile.update({"stars":stars})
+	app.select_stage(19)
+	app.hero=0
+	app.ui_seed=292
+	app.dispatch("battle")
+	await save_frame("sand_ready")
+	app.dispatch("summon")
+	app.dispatch("summon")
+	app.dispatch("start")
+	for i in range(71):
+		app._process(1.0/30)
+	await save_frame("rift")
+	app.dispatch("fold")
+	await save_frame("rift_compact")
+	app.dispatch("open_front")
+	app.pointer_action(app.rowpos(4),1,1)
+	app.pointer_action(app.rowpos(0),1,0)
+	await save_frame("rift_preview")
+	app.pointer_action(app.rowpos(0),1,-1)
+	app._process(.11)
+	await save_frame("sealed")
+	app.dispatch("pause")
+	app.dispatch("report")
+	app.dispatch("report_tab2")
+	await save_frame("rift_report")
+	app.home()
+	app.select_stage(19)
+	app.dispatch("battle")
+	app.dispatch("start")
+	for i in range(195):
+		app._process(1.0/30)
+	await save_frame("raid")
 
 func rampart_case():
 	app.home()

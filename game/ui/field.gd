@@ -1,9 +1,4 @@
-extends "res://ui/rampart_view.gd"
-
-func track(lane: int,progress: float) -> Vector2:
-	# Boss telegraphs use the strip directly under the HUD.
-	var entry := 268.0 if game!=null and game.boss_wave() else 155.0
-	return Vector2(lane_x(lane),entry+(lane_y(lane)-22-entry)*progress/1000.0)
+extends "res://ui/ambush_view.gd"
 
 func process_effects(delta: float):
 	intro = maxf(0,intro-delta)
@@ -45,6 +40,12 @@ func process_effects(delta: float):
 			"reaction":
 				e.life = .69
 				audio.play("deploy")
+			"rift":
+				audio.play("alarm")
+				continue
+			"sealed","raid":
+				e.life=.97
+				audio.play("skill" if e.type=="sealed" else "break")
 			"warning":
 				e.life = .56
 				audio.play("alarm")
@@ -83,7 +84,7 @@ func process_effects(delta: float):
 				e.life = .56
 		if quality==0 and e.type in ["kill","heal"]:
 			continue
-		if e.type!="wave" and (fx.size()<[54,100,200][quality] or e.type in ["merge","interrupt","hero","breach"]):
+		if e.type!="wave" and (fx.size()<[54,100,200][quality] or e.type in ["merge","interrupt","hero","breach","sealed","raid"]):
 			fx.append(e)
 	game.events.clear()
 
@@ -146,7 +147,7 @@ var popups:=preload("res://ui/damage_popups.gd").new()
 
 func effects():
 	var active: Dictionary={}
-	popups.reset(game.cast_lane>=0)
+	popups.reset(game.cast_lane>=0 or game.ambush.group>=0)
 	for e in fx:
 		var a: float = e.age/e.life
 		var c := Color(C.GUARDS[e.kind].color) if e.get("kind",C.HERO_SOURCE)<C.HERO_SOURCE else GOLD
@@ -217,6 +218,8 @@ func effects():
 				else:
 					flare(pos,a,108,color)
 				label(word,pos.x,maxf(123,pos.y-44-a*54),26,Color(color,1-a*.7),146,6)
+			"sealed","raid":
+				sand_result(e,a)
 			"interrupt":
 				flare(track(e.lane,500),a,188,TEAL)
 				label("施法打断",360,board_y*.62-60*a,47,TEAL,420,8)
@@ -371,7 +374,11 @@ func commands():
 	var full:bool=not game.board.has(null)
 	var info:="点空位召唤   ·   点扩建增加阵位"
 	var hint_color:=BLUE
-	if selected>=0 and game.board[selected]!=null:
+	if game.ambush.active():
+		var route:String=LANE_NAMES[game.ambush.lane]
+		info=("展开阵地，在%s合成" if folded else "在%s合成，封印沙隙")%route+"  +%d 晶石"%Game.Ambush.REWARD
+		hint_color=VIOLET
+	elif selected>=0 and game.board[selected]!=null:
 		var u=game.board[selected]
 		var data=C.GUARDS[u.kind]
 		info="%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint]
@@ -483,6 +490,7 @@ func draw_field():
 	draw_texture_rect(gallery.sheet(Gallery.ARENAS[game.region]),road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
 	motes()
 	hazard()
+	sand_gate()
 	for lane in range(2):
 		var x:=249+222*lane
 		var edge:=minf(lane_y(lane),lane_y(lane+1))
@@ -496,12 +504,13 @@ func draw_field():
 	battlement()
 	effects()
 	warning_bar()
+	sand_alert()
 	header()
 	commands()
 	if game.state=="ready":
 		draw_forecast()
 		onboarding()
-	elif intro>0 and game.cast_lane<0 and not fx.any(func(e):return e.type=="hero"):
+	elif intro>0 and game.cast_lane<0 and not game.ambush.active() and not fx.any(func(e):return e.type=="hero"):
 		var boss: bool = game.boss_wave()
 		var msg := "首领来袭" if boss else "第 %d 波"%game.wave
 		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)
@@ -527,7 +536,10 @@ func draw_forecast():
 		label(C.FOES[boss].name,524,y+88,23,RED)
 		label(desc,360,y+150,24,CREAM,548)
 		return
-	panel(Rect2(71,y-155,578,365),Color("0d203ef5"),GOLD,32,3)
+	var sand:bool=game.mission>=17 and not game.ambush.classic
+	if sand:
+		y-=41
+	panel(Rect2(71,y-155,578,424 if sand else 365),Color("0d203ef5"),GOLD,32,3)
 	var heading: String=game.contract[0]
 	if game.oaths:
 		heading+="   ·   %d 重誓约"%Game.Pacts.tier(game.oaths)
@@ -545,3 +557,6 @@ func draw_forecast():
 	if game.mission%5==0:
 		tip_text="上方列出已编队守卫中的最高克制倍率"
 	label(tip_text,360,y+166,23,BLUE,540)
+	if sand:
+		panel(Rect2(94,y+200,532,50),Color("342754"),VIOLET,14,1)
+		label("沙隙出现时，在紫色路线合成阻止伏兵",360,y+224,23,VIOLET,507)

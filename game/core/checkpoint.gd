@@ -16,7 +16,7 @@ static func capture(g) -> String:
 static func snapshot(g) -> Dictionary:
 	var data := {"schema":1,"columns":g.ramp.extra.duplicate(),"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
 		"level":g.tactics.level,"energy":g.tactics.energy,"buff":g.tactics.buff,"uses":g.tactics.uses,
-		"auto":g.tactics.automatic,"cards":g.tactics.earned,"audit":g.audit.snapshot()}
+		"auto":g.tactics.automatic,"cards":g.tactics.earned,"audit":g.audit.snapshot(),"ambush":g.ambush.snapshot()}
 	for name in INTS+FLOATS+ARRAYS:
 		data[name] = g.get(name)
 	return data
@@ -88,6 +88,18 @@ static func valid(data: Dictionary) -> bool:
 	for delay in data.blocked:
 		if not delay is float or delay<0 or delay>6 or not is_finite(delay):
 			return false
+	if not integers(data.get("ambush"),3,data.wave):
+		return false
+	var raid:Array=data.ambush
+	var limit:=0
+	if data.kind==Game.Trials.Kind.STORY and data.mission>=17:
+		limit=maxi(0,data.wave-1-int(data.mission==17))
+	elif data.kind==Game.Trials.Kind.ENDLESS:
+		# The fourth region occupies waves 16-20 in each complete circuit.
+		var past:int=data.wave-1
+		limit=4*int(past/20.0)+clampi(past%20-15,0,4)
+	if raid[2]>1 or raid[0]+raid[1]>limit or (raid[2]!=0 and (raid[0]+raid[1])!=0):
+		return false
 	if not Game.Rampart.valid(data.get("columns")):
 		return false
 	var capacity:int=Game.Rampart.BASE+data.columns.size()
@@ -109,6 +121,8 @@ static func restore(raw: String):
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
 	if data is Dictionary and data.get("schema")==1:
+		if not data.has("ambush"):
+			data.ambush=[0,0,1]
 		if not data.has("columns") and data.get("board") is Array and data.board.size()==9:
 			data.columns=[]
 			data.board.resize(Game.Rampart.BASE)
@@ -148,6 +162,7 @@ static func restore(raw: String):
 	for col in data.columns:
 		g.ramp.add(col)
 	g.audit.restore(data.audit)
+	g.ambush.restore(g,data.ambush)
 	g.tactics.level = data.level
 	g.tactics.energy = data.energy
 	g.tactics.buff = data.buff

@@ -60,6 +60,18 @@ godot --path game
 
 拖动时看城墙上方的小窗，那里会显示合成后的星级、换位对象或落点。遇到首领预警或封锁时，能否打断或解封也会显示。移到城墙外放手可取消。也可以先点守卫，再点目的地。上图在指定星级和晶石的满编测试局中截取。
 
+### 沙隙伏兵
+
+<p>
+  <img src="docs/rift-warning.png" width="31%" alt="左路沙隙预警与可封印落点">
+  <img src="docs/rift-preview.png" width="31%" alt="把中路的荆棘拖向左路，在松手前预览">
+  <img src="docs/rift-seal.png" width="31%" alt="合成二星，封印伏兵，获得十二枚晶石">
+</p>
+
+4-3 从第二波、4-4 和 4-5 从第一波出现沙隙，首领波除外。无尽长夜从第 16 波起，沙漠战区的普通波也会出现。每波一次。紫色路线亮起后的 **4.5 秒战斗时间** 内，拖动同种同星守卫，在这一路的任意位置合成。看准落点上的「封印」提示。成功可阻止增援并获得 12 晶石，错过会有 2 至 4 名伏兵从半途加入。2 倍速时实际反应时间减半，可随时切回 1 倍。
+
+如果这一路没有合成对象，先移入一名守卫，再把同伴拖过去。只移动、换位或在其他路合成都无法封印。结果计入「战况 → 联动防线」。从 0.24 或更早版本续战时，这一局沿用旧规则，结束后再开新局生效。
+
 ## 模式与养成
 
 | 入口 | 玩法 |
@@ -125,6 +137,8 @@ godot --headless --path game --script res://tests/links.gd
 godot --headless --path game --script res://tests/gallery.gd
 godot --headless --path game --script res://tests/rampart.gd
 godot --headless --path game --script res://tests/presentation.gd
+godot --headless --path game --script res://tests/ambush.gd
+godot --headless --path game --script res://tests/ambush.gd -- --simulate
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved

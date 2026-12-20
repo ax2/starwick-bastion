@@ -16,6 +16,7 @@ var rumble := true
 var intro := 0.0
 var first_lesson := false
 
+const VIOLET:=Color("e7adff")
 const COMMAND_HEIGHT:=146.0
 const LANE_NAMES:=["左路","中路","右路"]
 var folded:=false
@@ -99,7 +100,11 @@ func draw_small_wall():
 			icon(4,x-65,v,47)
 		var lock:float=game.blocked[lane]
 		var detail: String="封锁 %.1f"%lock if lock>0 else "%s  %d / %d"%[LANE_NAMES[lane],lane_count(lane),cells]
-		label(detail,x+31,v,23,RED if lock>0 else CREAM,132,3)
+		if game.ambush.warns(lane):
+			label("%s %.1f"%[LANE_NAMES[lane],game.ambush.seconds()],x+31,v,24,VIOLET,132,4)
+			panel(Rect2(x-108,v-36,216,68),Color.TRANSPARENT,VIOLET,14,3)
+		else:
+			label(detail,x+31,v,23,RED if lock>0 else CREAM,132,3)
 
 func foothold(p:Vector2,edge:Color,empty:bool,highlight:bool):
 	var center:=p+Vector2(0,5 if empty else 18)
@@ -120,12 +125,13 @@ func lane_masonry(lane:int):
 	draw_texture_rect_region(texture,Rect2(left,y-8,right-left,base-y+8),src)
 	var x:=lane_x(lane)
 	var danger:bool=game.cast_lane==lane
-	var line_color:=RED if danger else GOLD
+	var rift:bool=game.ambush.warns(lane)
+	var line_color:=RED if danger else (VIOLET if rift else GOLD)
 	draw_line(Vector2(x-100,y+5),Vector2(x+100,y+5),INK,7,true)
 	draw_line(Vector2(x-100,y+5),Vector2(x+100,y+5),line_color,2.5,true)
 	gem(Vector2(x,y+5),8,line_color)
-	if danger:
-		panel(Rect2(x-108,y+10,216,base-y-12),Color("ed404026"),RED,14,3)
+	if danger or rift:
+		panel(Rect2(x-108,y+10,216,base-y-12),Color("ed404026") if danger else Color("ac4bee36"),line_color,14,3)
 	if lane==0:
 		return
 	var prev:=lane_y(lane-1)
@@ -159,6 +165,16 @@ func build_shortcuts():
 			gem(anchor,13,Color("557290ac"))
 			gem(anchor,8,INK)
 
+func seal_target(i:int) -> bool:
+	if not game.ambush.warns(game.ramp.lane(i)) or game.board[i]==null:
+		return false
+	if selected>=0:
+		return game.pair(selected,i)
+	for index in range(game.board.size()):
+		if game.pair(i,index):
+			return true
+	return false
+
 func battlement():
 	if folded:
 		draw_texture_rect(gallery.sheet("rampart"),Rect2(0,board_y-8,720,wall_height+8),false)
@@ -176,9 +192,10 @@ func battlement():
 		var moving:=drag==i and dragging
 		var active:=selected==i or target==i
 		var matchable:bool=game.pair(selected,i)
-		var lit:=active or matchable
+		var suggested:bool=game.ambush.active() and seal_target(i)
+		var lit:=active or matchable or suggested
 		if lit:
-			var color:=TEAL if matchable else GOLD
+			var color:=VIOLET if suggested else (TEAL if matchable else GOLD)
 			panel(tile(i).grow(-2),Color(color,.13+.04*sin(7*t)),color,18,3)
 			glow(p,59,Color(color,.32))
 		if singer and not lit and game.ramp.adjacent(selected,i):
@@ -214,7 +231,7 @@ func battlement():
 		glyph(BADGE,badge,Vector2(17,17),Color(C.RANK_COLOR[u.star]))
 		for n in range(game.marks[u.kind]):
 			gem(p+Vector2(38,9-11*n),5,TEAL)
-		if not game.pair(selected,i):
+		if not game.pair(selected,i) and not (game.ambush.active() and seal_target(i)):
 			for j in range(u.star):
 				var spot:=p+Vector2((j-(u.star-1)*.5)*13,pitch*.28)
 				glyph(LEVEL_STAR,spot,Vector2(8,8),Color.WHITE)
@@ -224,7 +241,9 @@ func battlement():
 			continue
 		var p:=rowpos(i)
 		label(str(u.star),p.x-37,p.y-pitch*.22,18,INK,22)
-		if game.pair(selected,i):
+		if game.ambush.active() and seal_target(i):
+			label("封印",p.x,p.y+20,21,VIOLET,86,5)
+		elif game.pair(selected,i):
 			label("合成",p.x,p.y+20,21,TEAL,86,5)
 	for lane in range(3):
 		if game.blocked[lane]>0:
@@ -241,6 +260,8 @@ func hover_copy(src:int,dst:int) -> Array:
 	var route:String=LANE_NAMES[lane]
 	if game.pair(src,dst):
 		var verb:="冲击"+route
+		if game.ambush.warns(lane):
+			return ["合成  %d 星"%(game.board[src].star+1),"封印%s +%d"%[route,Game.Ambush.REWARD],VIOLET]
 		if game.cast_lane==lane:
 			verb="打断"+route+"施法"
 		elif game.blocked[lane]>0:

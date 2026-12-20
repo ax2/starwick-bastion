@@ -165,5 +165,9 @@ func links_table(top: float, pitch: float, team: Array, leader: int, sunmark: bo
 		label(recipe[3],448,v+17,21,CREAM if active else BLUE,388)
 
 func lanes_panel(y: float):
-	links_table(y+261,81,game.lineup,game.tactics.hero,game.starred(Game.Stars.SUNMARK),game.reactions)
+	var a=game.ambush
+	var sand:bool=a.opened+a.sealed>0 or a.active()
+	if sand:
+		label("沙隙   封印 %d 次    ·    伏兵 %d 批    ·    晶石 +%d"%[a.sealed,a.opened,a.sealed*a.REWARD],360,y+902,23,VIOLET,594)
+	links_table(y+261,76 if sand else 81,game.lineup,game.tactics.hero,game.starred(Game.Stars.SUNMARK),game.reactions)
 	label("突破   左 %d   中 %d   右 %d      ·      成功打断 %d 次"%[game.escapes[0],game.escapes[1],game.escapes[2],game.interrupted],360,y+949,24,GOLD,592)

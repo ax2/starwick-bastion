@@ -34,6 +34,8 @@ var tactics: Tactics
 const DT = 1.0 / 30.0
 const CAP = 5
 var rng := RandomNumberGenerator.new()
+const Ambush=preload("res://core/ambush.gd")
+var ambush:=Ambush.new()
 const Rampart=preload("res://core/rampart.gd")
 var ramp:=Rampart.new()
 var board: Array = []
@@ -139,6 +141,7 @@ func start_wave() -> void:
 	rate = (1.0 + 0.27 * (wave-1)) * config.hp*contract[2]
 	Trials.tune(self)
 	Pacts.setup_wave(self)
+	ambush.setup(self)
 	emit({"type":"wave","wave":wave})
 
 func price() -> int:
@@ -242,6 +245,7 @@ func move(a: int, b: int) -> bool:
 	if cast_lane==lane:
 		stop_cast()
 	blocked[lane] = 0.0
+	ambush.seal(self,lane)
 	emit({"type":"merge","slot":b,"kind":unit.kind,"amount":unit.star})
 	for f in foes:
 		if f.lane == lane and f.hp > 0:
@@ -673,6 +677,7 @@ func tick() -> void:
 	if state != "live":
 		return
 	elapsed += DT
+	ambush.tick(self)
 	tactics.step(DT)
 	if tactics.automatic and tactics.energy>=100 and (foes.size()>=4 or boss_type>=0):
 		skill()
@@ -729,7 +734,7 @@ func tick() -> void:
 			emit({"type":"breach","lane":f.lane})
 	if gate <= 0:
 		state = "lost"
-	elif queue.is_empty() and foes.is_empty():
+	elif queue.is_empty() and foes.is_empty() and ambush.ticks==0:
 		rest += DT
 		if rest >= 1.65 or wave == total:
 			finish_wave()
