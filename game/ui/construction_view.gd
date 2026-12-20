@@ -52,7 +52,8 @@ func paint(v,cy:float):
 	var ready:bool=changed and after>=0
 	var remaining:=balanced(b.mana)
 	v.panel(Rect2(23,y,674,1130),v.NIGHT,v.GOLD,32,3)
-	v.label("多 列 调 整",218,y+58,40,v.GOLD,320)
+	v.label("多列调整",151,y+58,38,v.GOLD,189)
+	v.button("plans",Rect2(286,y+25,163,72),"阵型册","mint",24)
 	v.button("undo_wall",Rect2(460,y+25,186,72),"撤销一步","off" if past.is_empty() else "blue",24)
 	v.label("阵位  %d  →  %d"%[b.board.size(),size],200,y+133,27,v.CREAM,266)
 	v.icon(1,381,y+133,48)

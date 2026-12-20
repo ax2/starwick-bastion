@@ -4,6 +4,7 @@ const Trials = preload("res://core/trials.gd")
 const Market = preload("res://core/market.gd")
 const Growth = preload("res://core/growth.gd")
 const Pacts = preload("res://core/oaths.gd")
+const Plans=preload("res://core/plan_book.gd")
 const VERSION = 7
 const DEFAULT_PATH = "user://progress.json"
 var path := ""
@@ -50,7 +51,7 @@ func fresh() -> Dictionary:
 	return data
 
 func defaults() -> Dictionary:
-	return {"version":VERSION,"checkpoint":"","quality":2,"gold":150,"xp":0,"honors":Pacts.blank(),"stars":Map.new_stars(),"stage":0,
+	return {"version":VERSION,"wall_plans":[0,0,0],"checkpoint":"","quality":2,"gold":150,"xp":0,"honors":Pacts.blank(),"stars":Map.new_stars(),"stage":0,
 		"hero":0,"auto":false,"music":true,"sound":true,"particles":true,"numbers":true,
 		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank()).merged(Market.blank()).merged(Trials.defaults())
 
@@ -65,6 +66,9 @@ func validate(src) -> Dictionary:
 		if not src.has(key):
 			continue
 		var val = src[key]
+		if key=="wall_plans":
+			data[key]=Plans.read_ids(val)
+			continue
 		if key=="checkpoint":
 			if val is String and val.length()<=65536:
 				data[key] = val

@@ -12,6 +12,7 @@ var mode := "home"
 var modal := ""
 var previous := ""
 var pointer_id := -2
+var plans:=preload("res://ui/plan_book_view.gd").new()
 var stroke:=preload("res://ui/column_stroke.gd").new()
 var accum := 0.0
 var ui_seed := 0
@@ -269,6 +270,9 @@ func draw_panel():
 		label("从本波起点继续，保留阵容与赐福",360,cy+131,24,BLUE,527)
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
+		return
+	if modal=="plans":
+		plans.paint(self,cy)
 		return
 	if modal=="construction":
 		blueprint.paint(self,cy)
@@ -569,7 +573,17 @@ func dispatch(key: String):
 	# Discard the previous screen's hit regions even if the next input arrives before _draw.
 	hot.clear()
 	queue_redraw()
+	if modal=="plans":
+		if key=="back":
+			go_back()
+		else:
+			plans.handle(self,key)
+		return
 	match key:
+		"plans":
+			if modal in ["drill_menu","construction"]:
+				plans.begin(modal,training.heights if modal=="drill_menu" else blueprint.proposal)
+				modal="plans"
 		"battle":
 			new_battle(game.oaths if modal=="outcome" and game!=null else 0)
 		"marks":
@@ -901,7 +915,12 @@ func go_back():
 	if modal=="market" and not quote.is_empty():
 		quote = {}
 		return
-	if modal=="construction":
+	if modal=="plans":
+		if plans.confirm!="":
+			plans.confirm=""
+		else:
+			modal=plans.source
+	elif modal=="construction":
 		modal="rampart"
 	elif modal in ["team_links","deployment"]:
 		modal="formation"

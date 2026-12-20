@@ -66,6 +66,19 @@ godot --path game
 - 实战中点「扩建 → 多列调整」也能划。会保留第一排和已驻守的位置。上方实时显示容量和晶石，松手只预览方案。点「确认调整」或对应的花费、退回按钮才会更改战场。图中从 6 位扩至 15 位需要 48 晶石，手头 36 枚还缺 12 枚。可以改为[免费的 12 位阶梯阵地](docs/paint-finish.png)。
 - 演练里的「撤销」也支持加减号和整排预设，独立于场景和压力设置。两个界面各保留最近 32 次阵位调整。
 
+### 常用阵型册
+
+<p>
+  <img src="docs/plans-ready.png" width="31%" alt="在演练保存 15 位阶梯阵型">
+  <img src="docs/plans-budget.png" width="31%" alt="实战比较不加价 12 位、按余额 14 位、全部 15 位">
+  <img src="docs/plans-result.png" width="31%" alt="在战役确认 14 位方案">
+</p>
+
+1. [演练](docs/plans-entry.png)里划出阵型，点「阵型册」并选择空位，点「存入方案」。三份方案在三支队伍间通用，退出游戏后仍然保留。只有六列的排数会被保存。覆盖与清空另有确认。
+2. 在另一局点「扩建 → 多列调整 → 阵型册」。可在[左右翻转](docs/plans-mirror.png)后套用，返回多列调整预览实际花费。保留原有守卫及其所需的[驻守位置](docs/plans-protected.png)。阵型册不会自动把演练中的守卫和晶石带入战役。
+3. 以新档的 36 枚晶石复用 15 位阵型。[不加价](docs/plans-free.png)能重新分配至多 12 个免费位置，[按余额](docs/plans-limited.png)可摆 14 位，确认花费 28 枚。套用「全部」会在多列调整显示差额，需要足够晶石才能确认。以前付过费的阵位也可以免费移位，缩减后的差额按原规则退回。
+4. 套用后仍可划线修改或整步撤销。演练会使用当前编队预置守卫，实战只在确认后改动阵位，新增空位仍需召唤。
+
 ## 从单排到 24 人
 
 <p>
@@ -267,6 +280,7 @@ godot --headless --path game --script res://tests/viewport.gd
 godot --headless --path game --script res://tests/tray.gd
 godot --headless --path game --script res://tests/drill.gd
 godot --headless --path game --script res://tests/stroke.gd
+godot --headless --path game --script res://tests/plans.gd
 godot --headless --path game --script res://tests/drill_cohort.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
@@ -282,7 +296,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --expanded
 ```
 
-划线测试覆盖所有列高组合、三组几何尺寸、11 种触点密度、双向滑动、驻守下限、拖出取消和整步撤销。演练测试涵盖所有列高组合。演练对照脚本使用初始一队的三名英雄、四个场景、四档压力、四个整排人数和三种策略，共 576 局。策略分别为自动英雄技能、自动技能加反制、自动技能加反制和合成补员。
+阵型册测试验证全部 4096 种形状的保存编码、翻转、预算、驻守和旧档兼容，覆盖切换界面、撤销、退款与存储失败。划线测试覆盖所有列高组合、三组几何尺寸、11 种触点密度、双向滑动、驻守下限、拖出取消和整步撤销。演练测试涵盖所有列高组合。演练对照脚本使用初始一队的三名英雄、四个场景、四档压力、四个整排人数和三种策略，共 576 局。策略分别为自动英雄技能、自动技能加反制、自动技能加反制和合成补员。
 
 开局对照测试使用相同召唤、合成和选牌策略，在 20 关中对比双排、单排和守中单排。每组使用三位英雄和五个种子，共 900 局。数据只反映该自动操作策略。
 

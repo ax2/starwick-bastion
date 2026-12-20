@@ -6,9 +6,11 @@ func menu(v,cy:float):
 	var drawing:bool=v.stroke.active()
 	var values:Array=v.stroke.draft if drawing else heights
 	v.panel(Rect2(23,y,674,1154),v.NIGHT,v.GOLD,32,3)
-	v.label("阵地演练",150,y+53,39,v.GOLD,206)
-	v.sprite("leader",v.hero,Vector2(303,y+53),80)
-	v.label("%s    ·    %d 人"%[["一队","二队","三队"][v.profile.p.party],count(values)],432,y+55,26,v.CREAM,164)
+	v.label("阵地演练",125,y+55,35,v.GOLD,161)
+	v.sprite("leader",v.hero,Vector2(241,y+54),68)
+	v.label(["一队","二队","三队"][v.profile.p.party],323,y+35,20,v.BLUE,81)
+	v.label("%d 人"%count(values),323,y+68,25,v.CREAM,81)
+	v.button("plans",Rect2(376,y+21,148,73),"阵型册","mint",24)
 	v.button("undo_ranks",Rect2(535,y+21,131,73),"撤销","off" if past.is_empty() else "blue",23)
 	for i in range(4):
 		var picked:bool=values.min()==i+1 and values.max()==i+1
