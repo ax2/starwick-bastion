@@ -4,12 +4,16 @@ extends "res://ui/star_view.gd"
 var roster := []
 var editing := 0
 var drafts := []
+var deploy_drafts:=[]
 var picked := -1
 var viewed := -1
 
 func edit_teams():
 	editing=profile.p.party
 	drafts.clear()
+	deploy_drafts.clear()
+	for idx in range(Growth.PARTIES.size()):
+		deploy_drafts.append(Game.Deployment.extract(profile.p.deployments,idx))
 	for key in Growth.PARTIES:
 		drafts.append(profile.p[key].duplicate())
 	load_roster(drafts[editing])
@@ -19,11 +23,12 @@ func switch_party(idx: int):
 	editing=idx
 	load_roster(drafts[editing])
 
-func save_teams() -> bool:
+func save_teams(active_slots:=[]) -> bool:
 	drafts[editing]=roster.slice(0,6)
-	var changes := {"party":editing}
+	var changes := {"party":editing,"deployments":[]}
 	for slot in range(Growth.PARTIES.size()):
 		changes[Growth.PARTIES[slot]]=drafts[slot]
+		changes.deployments.append_array(active_slots if slot==editing and not active_slots.is_empty() else deploy_drafts[slot])
 	return profile.update(changes)
 
 func load_roster(picks: Array):
@@ -111,8 +116,12 @@ func formation_menu(cy: float, leader: int):
 		label(d.hint,427,y+925,24,CREAM,421)
 		label("三星  "+C.ELITE[viewed],427,y+971,21,GOLD,420)
 	else:
-		label("六名上阵守卫，每组六抽各出现一次",360,y+896,26,CREAM,540)
-		label("点联动查看搭配，星标为出战队伍",360,y+954,24,TEAL,550)
-	button("back",Rect2(61,y+1040,155,87),"取消","dark",27)
-	button("default_roster",Rect2(227,y+1040,187,87),"恢复默认","blue",26)
-	button("save_roster",Rect2(425,y+1040,234,87),"启用"+["一队","二队","三队"][editing],"gold",28)
+		label("每组六次召唤，六位守卫各出现一次",360,y+896,26,CREAM,540)
+		label("点布阵调整首发位置，星标为出战队伍",360,y+954,24,TEAL,550)
+	button("back",Rect2(47,y+1040,116,87),"取消","dark",25)
+	button("default_roster",Rect2(171,y+1040,142,87),"重置本队","blue",23)
+	var changed:bool=not Game.Deployment.equivalent(deploy_drafts[editing],Game.Deployment.DEFAULT)
+	button("enter_layout",Rect2(321,y+1040,140,87),"布阵","mint",27)
+	if changed:
+		mark(Vector2(442,y+1056),9,GOLD)
+	button("save_roster",Rect2(469,y+1040,204,87),"启用"+["一队","二队","三队"][editing],"gold",26)

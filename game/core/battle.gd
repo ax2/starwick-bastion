@@ -36,6 +36,7 @@ const CAP = 5
 var rng := RandomNumberGenerator.new()
 const Ambush=preload("res://core/ambush.gd")
 var ambush:=Ambush.new()
+const Deployment=preload("res://core/deployment.gd")
 const Rampart=preload("res://core/rampart.gd")
 var ramp:=Rampart.new()
 var board: Array = []
@@ -72,7 +73,7 @@ var boss_type := -1
 var cluster_lane := 0
 var record_fx := true
 
-func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT_LINEUP) -> void:
+func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT_LINEUP, seats := Deployment.DEFAULT) -> void:
 	lineup = picks.duplicate() if C.valid_lineup(picks) else C.DEFAULT_LINEUP.duplicate()
 	tactics = Tactics.new(seed_value,hero)
 	if hero==0:
@@ -86,8 +87,9 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT
 		cast_limit = 3.0
 	rng.seed = seed_value
 	board.resize(Rampart.BASE)
-	for i in [0,1,2,4]:
-		board[i] = new_unit(lineup[0 if i==4 else i])
+	var placement:Array=seats if Deployment.valid(seats) else Deployment.DEFAULT
+	for i in range(placement.size()):
+		board[placement[i]]=new_unit(lineup[Deployment.MEMBERS[i]])
 	refill()
 
 func inscribed(id: int) -> float:
@@ -217,6 +219,15 @@ func sell(index: int) -> bool:
 	mana += refund(index)
 	board[index] = null
 	return true
+
+func opening_pair() -> Array:
+	if merges>0 or summons>0:
+		return []
+	var found:=[]
+	for i in range(board.size()):
+		if board[i]!=null and board[i].kind==lineup[0]:
+			found.append(i)
+	return found if found.size()==2 and pair(found[0],found[1]) else []
 
 func pair(a: int,b: int) -> bool:
 	if a == b or a < 0 or a >= board.size() or b < 0 or b >= board.size():

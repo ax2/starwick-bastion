@@ -1,4 +1,4 @@
-extends "res://ui/formation.gd"
+extends "res://ui/deployment_view.gd"
 const Pacts = Game.Pacts
 var pact_level:=0
 var pact_mask:=0

@@ -464,10 +464,11 @@ func onboarding():
 	if folded or not first_lesson or game.state!="ready" or dragging or selected>=0:
 		return
 	var period := fposmod(t*.82,1.0)
-	if game.pair(0,4) and game.summons==0:
-		var start := rowpos(4)
-		var end := rowpos(0)
-		for k in [0,4]:
+	var opening:Array=game.opening_pair()
+	if not opening.is_empty():
+		var start := rowpos(opening[1])
+		var end := rowpos(opening[0])
+		for k in opening:
 			panel(tile(k).grow(2),Color.TRANSPARENT,GOLD,16,4)
 		var a:=start.lerp(end,.17)
 		var b:=start.lerp(end,.83)

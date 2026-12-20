@@ -102,6 +102,9 @@ func validate(src) -> Dictionary:
 		return {}
 	if data.party>=Growth.PARTIES.size():
 		return {}
+	for team in range(Growth.PARTIES.size()):
+		if not Growth.Deployment.valid(Growth.Deployment.extract(data.deployments,team)):
+			return {}
 	for key in Growth.PARTIES:
 		if not Growth.C.valid_lineup(data[key]):
 			return {}

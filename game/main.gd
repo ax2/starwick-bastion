@@ -288,6 +288,9 @@ func draw_panel():
 	if modal=="team_links":
 		team_links_menu(cy,hero)
 		return
+	if modal=="deployment":
+		layout_menu(cy,region)
+		return
 	if modal=="formation":
 		formation_menu(cy,hero)
 		return
@@ -667,9 +670,20 @@ func dispatch(key: String):
 		"team_links":
 			if modal=="formation":
 				modal="team_links"
-		"default_roster": load_roster(Growth.DEFAULTS[editing])
-		"save_roster":
-			if save_teams():
+		"default_roster":
+			load_roster(Growth.DEFAULTS[editing])
+			deploy_drafts[editing]=Game.Deployment.DEFAULT.duplicate()
+		"enter_layout":
+			if modal=="formation":
+				start_layout()
+				modal="deployment"
+		"keep_layout":
+			if modal=="deployment":
+				deploy_drafts[editing]=layout.cells.duplicate()
+				modal="formation"
+		"save_roster","apply_layout":
+			if save_teams(layout.cells if modal=="deployment" else []):
+				modal="formation"
 				go_back()
 				notify_player("已保存编队    ·    "+["一队","二队","三队"][editing]+"出战",h*.2)
 				audio.play("merge")
@@ -751,6 +765,8 @@ func dispatch(key: String):
 				mark_action(key)
 			elif modal=="oath" and key.begins_with("pledge"):
 				choose_oath(int(key.right(1)))
+			elif modal=="deployment":
+				layout_action(key)
 			elif modal=="formation" and key.begins_with("party"):
 				switch_party(int(key.right(1)))
 			elif modal=="formation" and key.begins_with("pick"):
@@ -834,7 +850,7 @@ func go_back():
 	if modal=="market" and not quote.is_empty():
 		quote = {}
 		return
-	if modal=="team_links":
+	if modal in ["team_links","deployment"]:
 		modal="formation"
 	elif modal=="marks":
 		modal=marks_origin
@@ -876,6 +892,8 @@ func _notification(what):
 			modal="pause"
 
 func cancel_pointer():
+	layout_drag=-1
+	layout_drop=-1
 	pressed = ""
 	drag = -1
 	dragging = false
@@ -895,6 +913,8 @@ func pointer_action(p: Vector2,id: int,action: int):
 	if id!=pointer_id:
 		return
 	pointer = p
+	if modal=="deployment":
+		drag_station(pressed,p,p.distance_to(pin))
 	if drag>=0 and game!=null and game.board[drag]!=null and p.distance_to(pin)>18:
 		dragging = true
 		selected = drag
@@ -903,9 +923,14 @@ func pointer_action(p: Vector2,id: int,action: int):
 	var key := pressed
 	var src := drag
 	var moved := dragging
+	var from_cell:=layout_drag
+	var to_cell:=layout_drop
 	cancel_pointer()
 	var drop:=query(p)
-	if modal=="help" and manual_tab==0 and key.begins_with("practice_card") and drop.begins_with("practice_card") and key!=drop:
+	if modal=="deployment" and from_cell>=0:
+		if layout.replace(layout.arrange(from_cell,to_cell)):
+			audio.play("deploy")
+	elif modal=="help" and manual_tab==0 and key.begins_with("practice_card") and drop.begins_with("practice_card") and key!=drop:
 		marked_card=int(key.right(1))
 		dispatch(drop)
 	elif key!="" and key==drop:
