@@ -523,10 +523,32 @@ func onboarding():
 	else:
 		mark(Vector2(663,h-98+6*sin(t*4)),16,GOLD)
 
+func field_backdrop():
+	var arena:=gallery.sheet(Gallery.ARENAS[game.region])
+	var bounds:=visible_bounds()
+	# Only scenery extends into the system insets. Lanes stay at x=138/360/582.
+	if bounds.position.x<-.1 or bounds.end.x>720.1 or bounds.end.y>h+.1:
+		backdrop(arena,bounds.grow(8))
+	var top:=minf(0,bounds.position.y)
+	var road:=Rect2(0,top,720,road_height()+16-top)
+	draw_texture_rect(arena,road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
+	if top < -15:
+		draw_rect(Rect2(0,top,720,1-top),Color("071636be"))
+		if top < -56:
+			# A pair of stars flanks the camera, away from the centre of the cutout.
+			var y:=top*.48-9
+			for x in [138,582]:
+				for side in [-1,1]:
+					draw_line(Vector2(x+side*20,y),Vector2(x+side*96,y),Color("dec391ac"),2,true)
+					gem(Vector2(x+side*96,y),4,GOLD)
+				glow(Vector2(x,y),37,Color("ffbb476e"))
+				mark(Vector2(x,y),16,GOLD)
+	var base:=h-COMMAND_HEIGHT
+	draw_rect(Rect2(0,base,720,h-base),Color("060d1f"))
+
 func draw_field(allow_sight:=true):
 	var sight:=placement_sight() if allow_sight else {}
-	var road := Rect2(0,0,720,road_height()+16)
-	draw_texture_rect(gallery.sheet(Gallery.ARENAS[game.region]),road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
+	field_backdrop()
 	motes()
 	hazard()
 	sand_gate()

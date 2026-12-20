@@ -52,6 +52,9 @@ const FACET=Rect2(650,298,160,80)
 const RIPPLE=Rect2(852,300,76,76)
 const BUBBLE=Rect2(938,300,76,76)
 var canvas_offset:=Vector2.ZERO
+var menu_transform:=Transform2D.IDENTITY
+const MIN_HEIGHT:=1152.0
+const MENU_HEIGHT:=1200.0
 
 func init_canvas():
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -67,13 +70,40 @@ func fit_screen():
 			space = space.intersection(get_viewport().get_screen_transform().affine_inverse()*safe)
 			if not space.has_area():
 				space = Rect2(Vector2.ZERO,view)
-	var factor := minf(space.size.x/720.0,space.size.y/1280.0)
-	if factor <= 0:
+	fit_space(space)
+
+func fit_space(space:Rect2):
+	if not space.has_area():
 		return
-	h = clampf(space.size.y/factor,1280,1650)
+	var factor := minf(space.size.x/720.0,space.size.y/MIN_HEIGHT)
+	h = clampf(space.size.y/factor,MIN_HEIGHT,1650)
 	scale = Vector2.ONE*factor
 	position = space.get_center()-Vector2(360,h*0.5)*factor
+	tip_at=clampf(tip_at,34,h-34)
+	hot.clear()
 	queue_redraw()
+
+func visible_bounds() -> Rect2:
+	return Rect2(-position/scale,get_viewport_rect().size/scale)
+
+func begin_menu():
+	# Compact the tallest panels without shrinking the battlefield or controls.
+	var factor:=minf(1.0,h/MENU_HEIGHT)
+	var pivot:=Vector2(360,h*.5)
+	menu_transform=Transform2D(0.0,Vector2.ONE*factor,0.0,pivot*(1.0-factor))
+	draw_set_transform_matrix(menu_transform)
+
+func end_menu():
+	menu_transform=Transform2D.IDENTITY
+	draw_set_transform_matrix(menu_transform)
+
+func menu_point(point:Vector2) -> Vector2:
+	return menu_transform.affine_inverse()*point
+
+func backdrop(texture:Texture2D,area:Rect2):
+	var size:=texture.get_size()
+	var extent:=size*maxf(area.size.x/size.x,area.size.y/size.y)
+	draw_texture_rect(texture,Rect2(area.get_center()-extent*.5,extent),false,Color("28355a"))
 
 func notify_player(message: String, y := -1.0):
 	tip = message
@@ -185,7 +215,15 @@ func icon(id: int,x: float,y: float,sz: float):
 	sprite("item",id,Vector2(x,y),sz)
 
 func interactive(key: String,r: Rect2):
-	hot[key] = r
+	if menu_transform==Transform2D.IDENTITY:
+		hot[key]=r
+		return
+	# Adjacent stations must share the same edge even at non-integer scales.
+	# Quantize corners, never widths, to avoid cumulative rounding errors.
+	var grid:=Vector2.ONE/256.0
+	var start:Vector2=(menu_transform*r.position).snapped(grid)
+	var end:Vector2=(menu_transform*r.end).snapped(grid)
+	hot[key]=Rect2(start,end-start)
 
 func query(p: Vector2) -> String:
 	for key in hot:
@@ -235,13 +273,38 @@ func meter(r: Rect2,f: float,c: Color):
 		panel(inner,Color(1,1,1,.25),Color.TRANSPARENT,int(inner.size.y/2))
 
 func sky():
-	var extent := get_viewport_rect().size / scale
-	var bg := Rect2(Vector2(360,h*.5)-extent,extent*2)
-	draw_rect(bg,Color("060f26"))
-	var bleed: float = minf(100,maxf(0,position.y/scale.y))
+	var bounds:=visible_bounds()
 	var city:=gallery.sheet("sky")
-	var width := maxf(720,(h+bleed)*city.get_width()/city.get_height())
-	draw_texture_rect(city,Rect2(360-width/2,-bleed,width,h+bleed),false)
+	# Keep the beacon below the title even with a large camera inset.
+	var bleed:=minf(maxf(0,-bounds.position.y),maxf(0,(h*.241-301.0)/.759))
+	var height:=maxf(h+bleed,1250.0)
+	var width:=maxf(720,height*city.get_width()/city.get_height())
+	var scene:=Rect2(360-width/2,-bleed,width,height)
+	if not scene.encloses(bounds):
+		backdrop(city,bounds)
+		var rise:=scene.position.y-bounds.position.y
+		if rise>0:
+			# Extend only the sky beyond the illustrated horizon, never the moon.
+			var left:=Vector2(scene.position.x,bounds.position.y)
+			var right:=left+Vector2(width,0)
+			var lower:=Vector2(0,rise)
+			var night:=Color("061941")
+			var blue:=Color("062970")
+			draw_polygon(PackedVector2Array([left,right,right+lower,left+lower]),PackedColorArray([night,night,blue,blue]))
+			if theme_fx and rise>30:
+				for j in range([0,6,14][quality]):
+					var loc:=Vector2(23+fposmod(j*146.5,673),left.y+fposmod(j*37.5+14,rise))
+					var intensity:=.52+.28*sin(j*3+t*2)
+					glow(loc,13,Color(GOLD,intensity*.3))
+					mark(loc,2.5+intensity*2,Color(CREAM,intensity))
+	draw_texture_rect(city,scene,false)
+	if scene.position.y>bounds.position.y+.5:
+		var left:=scene.position
+		var right:=left+Vector2(width,0)
+		var lower:=Vector2(0,minf(40,left.y-bounds.position.y))
+		var blue:=Color("062970")
+		var clear:=Color(blue,0)
+		draw_polygon(PackedVector2Array([left,right,right+lower,left+lower]),PackedColorArray([blue,blue,clear,clear]))
 	if theme_fx:
 		for i in range([6,19,38][quality]):
 			var p := Vector2(fposmod(i*159.3+sin(t+i)*8,720),fposmod(i*277-t*12,h))
@@ -256,10 +319,10 @@ func sky():
 				var light := sin(v*PI)
 				draw_line(end-Vector2(80,43),end,Color(1,.82,.48,light*.48),2,true)
 				mark(end,6,Color(1,.88,.53,light))
-		glow(Vector2(368,(h+bleed)*.241-bleed),80+16*sin(t*2),Color(1,.82,.3,.44))
+		glow(Vector2(368,height*.241-bleed),80+16*sin(t*2),Color(1,.82,.3,.44))
 
 func veil():
-	draw_rect(Rect2(-1800,-1000,4320,h+2000),Color("020a20cb"))
+	draw_rect(visible_bounds().grow(1),Color("020a20cb"))
 	hot.clear()
 
 func title_rule(y: float,width:=480.0):

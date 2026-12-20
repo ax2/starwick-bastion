@@ -119,7 +119,7 @@ func practice_panel(top: float):
 			label("<" if direction<0 else ">",360+n*25+offset,top+108,31,GOLD)
 		label("试着拖动合成，也可以依次点两名青羽" if marked_card<0 else "再点另一名青羽，完成合成",360,top+231,24,TEAL,562)
 		if pressed.begins_with("practice_card") and pointer.distance_to(pin)>14:
-			sprite("guard",0,pointer-Vector2(0,35),127,Color(1,1,1,.89))
+			sprite("guard",0,menu_point(pointer)-Vector2(0,35),127,Color(1,1,1,.89))
 		return
 	var at:=Vector2(198,top+102)
 	var unit=drill.board[0] if drill.board[0]!=null and drill.board[0].star==2 else drill.board[4]

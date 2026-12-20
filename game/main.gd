@@ -185,12 +185,14 @@ func _draw():
 		draw_set_transform(Vector2.ZERO)
 	if modal!="":
 		veil()
+		begin_menu()
 		draw_panel()
+		end_menu()
 	show_tip()
 
 func draw_home():
 	sky()
-	var ty := h*.116 - minf(30,position.y/scale.y*.35)
+	var ty := maxf(149,h*.116 - minf(30,position.y/scale.y*.35))
 	panel(Rect2(19,24,267,65),Color("061531d9"),Color("6985aa"),26)
 	icon(0,54,56,48)
 	label(str(profile.p.gold),123,56,27,GOLD,100)
@@ -895,6 +897,11 @@ func go_back():
 	else:
 		open_info("exit")
 
+func fit_space(space:Rect2):
+	if space.has_area():
+		cancel_pointer()
+		super.fit_space(space)
+
 func _notification(what):
 	if what==NOTIFICATION_OS_MEMORY_WARNING:
 		sprites.clear()
@@ -905,6 +912,8 @@ func _notification(what):
 			keep.append_array(["sky","portrait","isle","oath"])
 		gallery.trim(keep)
 		queue_redraw()
+	elif what==NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		fit_screen()
 	elif what==NOTIFICATION_WM_CLOSE_REQUEST:
 		get_tree().quit()
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -925,7 +934,7 @@ func cancel_pointer():
 
 func pointer_action(p: Vector2,id: int,action: int):
 	if action==1:
-		if pointer_id!=-2:
+		if pointer_id!=-2 or not Rect2(0,0,720,h).has_point(p):
 			return
 		pointer_id = id
 		pin = p

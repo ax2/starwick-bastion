@@ -30,6 +30,8 @@ func check():
 	app.audio.enabled = false
 	app.audio.music_on = false
 	app.audio.score("dawn")
+	if "--cutout" in OS.get_cmdline_user_args():
+		app.fit_space(Rect2(0,128,720,1152))
 	if "--sight" in OS.get_cmdline_user_args():
 		await sight_case()
 		quit()

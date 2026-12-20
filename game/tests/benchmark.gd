@@ -34,6 +34,8 @@ func run():
 			g.expand(i%6)
 	for i in range(g.board.size()):
 		g.board[i]=g.new_unit(i%6,3)
+	if flags.has("--inspect"):
+		app.selected=0
 	g.queue.clear()
 	g.rate=150.0
 	for i in range(36):

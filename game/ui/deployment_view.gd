@@ -183,7 +183,7 @@ func layout_menu(cy:float,region:int):
 		var feedback:="松开取消"
 		if layout_drop>=0 and layout_drop!=layout_drag:
 			feedback="松开交换位置" if layout_drop in layout.cells else "松开移至"+LANE_NAMES[layout.wall.lane(layout_drop)]+("前排" if layout.wall.row(layout_drop)==0 else "后排")
-		var x:=clampf(pointer.x,274,446)
+		var x:=clampf(menu_point(pointer).x,274,446)
 		sprite("guard",unit,Vector2(x-129,y+121),72)
 		label(feedback,x+38,y+124,26,TEAL,250)
 	var arena=gallery.sheet(Gallery.ARENAS[region])

@@ -49,6 +49,16 @@ godot --path game
 
 城墙在 720 × 1280 逻辑视口占 103 像素高（单排）、187 像素（双排）、311 像素（四排），收起后统一为 78 像素。这里只计算部署区，另有 146 像素高的操作栏。三路独立增高，六列各有 1 至 4 排。无人驻守的后排可以重新分配，前 12 位免费，形成 4,096 种列高组合。
 
+### 短屏和开孔
+
+<p>
+  <img src="docs/phone-opening.png" width="31%" alt="安卓小屏中路独立加高">
+  <img src="docs/phone-plan.png" width="31%" alt="安卓小屏预览新增七位">
+  <img src="docs/phone-built.png" width="31%" alt="安卓小屏 14 人阵地">
+</p>
+
+上图为 Android 15 模拟器的实际运行画面。游戏读取手机的安全区。以 720 × 1280、顶部预留 128 像素为例，战场保留 720 像素宽，单排六位的触摸范围仍是 108 × 84。长菜单独立居中缩放，拖动和点按同步换算。切到后台或改变窗口尺寸会取消正在拖动的指令。
+
 ### 可扩建城墙
 
 <p>
@@ -209,6 +219,7 @@ godot --headless --path game --script res://tests/stretch.gd
 godot --headless --path game --script res://tests/opening.gd
 godot --headless --path game --script res://tests/relief.gd
 godot --headless --path game --script res://tests/sight.gd
+godot --headless --path game --script res://tests/viewport.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
@@ -225,7 +236,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --e
 
 开局对照测试使用相同召唤、合成和选牌策略，在 20 关中对比双排、单排和守中单排。每组使用三位英雄和五个种子，共 900 局。数据只反映该自动操作策略。
 
-性能测试在 36 个敌人同时在场的合成场景中运行。把 `--profile` 放在 `--` 后可临时关闭垂直同步和帧率上限。添加 `--expanded` 测 24 人，`--folded` 测收起，`--light` 测低画质，`--no-effects` 用于排查特效开销。每次预热 30 帧再统计 360 帧。测试参数不会改变正常游戏的画质设置。
+性能测试在 36 个敌人同时在场的合成场景中运行。把 `--profile` 放在 `--` 后可临时关闭垂直同步和帧率上限。添加 `--expanded` 测 24 人，`--inspect` 测选中守卫的射程预览，`--folded` 测收起，`--light` 测低画质，`--no-effects` 用于排查特效开销。每次预热 30 帧再统计 360 帧。测试参数不会改变正常游戏的画质设置。
 
 模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
 
