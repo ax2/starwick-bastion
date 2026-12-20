@@ -261,6 +261,9 @@ func draw_panel():
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
 		return
+	if modal=="construction":
+		blueprint.paint(self,cy)
+		return
 	if modal=="rampart":
 		rampart_menu(cy)
 		return
@@ -718,6 +721,20 @@ func dispatch(key: String):
 				reclaim_col=-1
 				build_col=next_column()
 				open_info("rampart")
+		"multi_wall":
+			if modal=="rampart":
+				blueprint.begin(game)
+				modal="construction"
+		"cancel_plan":
+			if modal=="construction":
+				modal="rampart"
+				go_back()
+		"apply_plan":
+			if modal=="construction" and blueprint.apply(game):
+				blueprint.reindex(fx)
+				build_col=-1
+				modal="rampart"
+				confirm_wall_change("阵地已调整")
 		"build_cell":
 			if modal=="rampart" and reclaim_col<0 and game.expand(build_col):
 				confirm_wall_change(build_name(build_col)+"已扩建")
@@ -745,7 +762,9 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if modal=="rampart" and key.begins_with("grow_col"):
+			if modal=="construction":
+				blueprint.handle(key,game)
+			elif modal=="rampart" and key.begins_with("grow_col"):
 				var col:=int(key.right(1))
 				if game.ramp.can_add(col) and col!=reclaim_col:
 					build_col=col
@@ -850,7 +869,9 @@ func go_back():
 	if modal=="market" and not quote.is_empty():
 		quote = {}
 		return
-	if modal in ["team_links","deployment"]:
+	if modal=="construction":
+		modal="rampart"
+	elif modal in ["team_links","deployment"]:
 		modal="formation"
 	elif modal=="marks":
 		modal=marks_origin

@@ -21,6 +21,7 @@ const COMMAND_HEIGHT:=146.0
 const LANE_NAMES:=["左路","中路","右路"]
 var folded:=false
 var deploying:=false
+var blueprint:=preload("res://ui/construction_view.gd").new()
 var build_col:=-1
 var reclaim_col:=-1
 
@@ -432,7 +433,8 @@ func preview_lane(lane:int,y:float):
 func rampart_menu(cy:float):
 	var y:=cy-519
 	panel(Rect2(24,y,672,1038),NIGHT,GOLD,30,3)
-	label("调 整 阵 地",360,y+58,42,GOLD)
+	label("调整阵地",216,y+58,41,GOLD,286)
+	button("multi_wall",Rect2(436,y+22,204,74),"多列调整","mint",25)
 	var used:int=game.board.size()-game.board.count(null)
 	label("出战 %d / %d    ·    最多 %d 人    ·    本局有效"%[used,game.board.size(),Game.Rampart.LIMIT],360,y+116,24,BLUE,588)
 	icon(1,271,y+173,49)

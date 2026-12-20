@@ -48,8 +48,12 @@ func adjacent(a: int,b: int) -> bool:
 func can_add(col: int) -> bool:
 	return col>=0 and col<WIDTH and heights[col]<HEIGHT
 
+static func invested(count:int) -> int:
+	# 12 + 16 + ... + (12 + 4 * (count - 1)).
+	return count*(10+2*count)
+
 func price() -> int:
-	return 12+4*extra.size()
+	return invested(extra.size()+1)-invested(extra.size())
 
 func add(col: int) -> bool:
 	if not can_add(col):
@@ -71,7 +75,7 @@ func end_slot(col:int) -> int:
 	return BASE+extra.rfind(col)
 
 func rebate() -> int:
-	return price()-4 if not extra.is_empty() else 0
+	return invested(extra.size())-invested(extra.size()-1) if not extra.is_empty() else 0
 
 func remove_end(col:int) -> int:
 	var slot:=end_slot(col)

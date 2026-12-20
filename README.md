@@ -50,6 +50,19 @@ godot --path game
 - [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。也可以查看[满编实战](docs/full-play.png)、[同一帧收起的样子](docs/full-small.png)与[各列分布](docs/full-view.png)。后三张由初始档菲洛和一队在无尽模式自动操作取得，前九波仅用正常收入扩建 12 位、召唤 20 人。
 - 升级前的九格续战会把每名守卫带回原来那一路，补齐三个空位。游戏在波次起点存档，本波内的调整会随下一次存档保留。
 
+### 一次调整多列
+
+<p>
+  <img src="docs/multi-price.png" width="31%" alt="左右路各新增一位，预计花费 28 晶石">
+  <img src="docs/multi-change.png" width="31%" alt="把左路无人使用的扩建位调整至中路">
+  <img src="docs/multi-return.png" width="31%" alt="撤回两处空位，退还 28 晶石">
+</p>
+
+点「扩建 → 多列调整」。每一列用上方的加号加位，下方的减号撤位。绿色标记新增，红色标记移出。按最终容量算差价，在不同列移入和移出相同数量不收费。例图中一共花了 28 晶石，依次调整两路后退回两位，余额回到 36。
+
+- 「按余额扩建」按现有晶石预览能加几位，优先补齐较短的列。「收回空位」一次移出可撤回的所有末排空位，保留已驻守位置和它们依赖的阵位。
+- 预览可以反复修改、撤销或恢复原状。预览时战斗暂停，按确认才生效。点「取消」直接返回战场。「单列调整」或系统返回键会回到单列页面。
+
 ### 拖动召唤
 
 <p>
@@ -151,6 +164,7 @@ godot --headless --path game --script res://tests/ambush.gd
 godot --headless --path game --script res://tests/ambush.gd -- --simulate
 godot --headless --path game --script res://tests/deployment.gd
 godot --headless --path game --script res://tests/dispatch.gd
+godot --headless --path game --script res://tests/construction.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
