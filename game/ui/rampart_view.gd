@@ -20,6 +20,7 @@ const VIOLET:=Color("e7adff")
 const COMMAND_HEIGHT:=146.0
 const LANE_NAMES:=["左路","中路","右路"]
 var folded:=false
+var deploying:=false
 var build_col:=-1
 var reclaim_col:=-1
 
@@ -90,7 +91,16 @@ func draw_small_wall():
 		var v:=board_y+43
 		var cells:int=game.ramp.heights[lane*2]+game.ramp.heights[lane*2+1]
 		var best=null
-		for i in range(game.board.size()):
+		var arrived:=false
+		for j in range(fx.size()-1,-1,-1):
+			var e=fx[j]
+			if e.type=="summon" and game.ramp.lane(e.slot)==lane and game.board[e.slot]!=null:
+				best=game.board[e.slot]
+				arrived=true
+				panel(Rect2(x-108,v-36,216,68),Color(TEAL,.21),TEAL,14,3)
+				glow(Vector2(x-65,v),63,TEAL)
+				break
+		for i in range(0 if arrived else game.board.size()):
 			var unit=game.board[i]
 			if unit!=null and game.ramp.lane(i)==lane and (best==null or unit.star>best.star):
 				best=unit
@@ -275,12 +285,76 @@ func hover_copy(src:int,dst:int) -> Array:
 func drag_preview():
 	var unit=game.board[drag]
 	var dst:=slot_at(pointer,true)
-	var copy:=hover_copy(drag,dst)
+	var target:=tile(dst).grow(-5) if dst>=0 else Rect2()
+	var preview_star:int=unit.star+int(game.pair(drag,dst))
+	float_guard(unit.kind,preview_star,hover_copy(drag,dst),target)
+
+func receive_zone(lane:int) -> Rect2:
+	# The extra band only exists while pulling a recruit from the command bar.
+	return Rect2(lane_x(lane)-111,board_y-62,222,wall_height+62)
+
+func summon_target(p:Vector2) -> Dictionary:
+	var result:={"slot":-1,"lane":-1,"allowed":false,"reason":"松开取消"}
+	if folded:
+		for lane in range(3):
+			if receive_zone(lane).has_point(p):
+				result.lane=lane
+				result.slot=game.ramp.lane_vacancy(game.board,lane)
+				break
+	else:
+		result.slot=slot_at(p,true)
+		if result.slot>=0:
+			result.lane=game.ramp.lane(result.slot)
+	if result.lane<0:
+		return result
+	if result.slot<0:
+		result.reason=LANE_NAMES[result.lane]+"已满"
+	elif game.board[result.slot]!=null:
+		result.reason="已有守卫"
+	elif not game.can_play():
+		result.reason="暂不可用"
+	elif game.mana<game.price():
+		result.reason="还差 %d 晶石"%(game.price()-game.mana)
+	else:
+		result.allowed=true
+		result.reason=""
+	return result
+
+func summon_preview():
+	var drop:=summon_target(pointer)
+	var dst:int=drop.slot
+	var route:int=drop.lane
+	var id:int=game.bag[0]
+	var star:int=game.next_star()
+	var ink:=TEAL if drop.allowed else (BLUE if route<0 else RED)
+	var copy:=[drop.reason,"不会消耗晶石",ink]
+	if drop.allowed:
+		copy[0]="%s  %d 星"%[C.GUARDS[id].name,star]
+		copy[1]="%s第%d排 · %d 晶石"%[LANE_NAMES[route],game.ramp.row(dst)+1,game.price()]
+	var target:=Rect2()
+	if folded:
+		for lane in range(3):
+			var n:int=game.ramp.heights[lane*2]+game.ramp.heights[lane*2+1]-lane_count(lane)
+			var edge:=ink if lane==route else (TEAL if n>0 else RED)
+			var r:=receive_zone(lane).grow(-4)
+			panel(r,Color(edge,.13 if route==lane else .04),edge,19,3 if route==lane else 1)
+			panel(Rect2(r.position,Vector2(r.size.x,52)),Color("0c1b39f2"),edge,16)
+			label("可放 %d 人"%n if n>0 else "已满",lane_x(lane),r.position.y+25,23,edge,186)
+			if lane==route:
+				target=r
+	elif dst>=0:
+		target=tile(dst).grow(-4)
+		panel(target,Color(ink,.19),ink,14,2)
+		if drop.allowed:
+			sprite("guard",id,rowpos(dst)-Vector2(0,6),minf(74,pitch),Color(1,1,1,.75))
+	float_guard(id,star,copy,target)
+
+func float_guard(kind:int,star:int,copy:Array,r:Rect2):
 	var tint:Color=copy[2]
-	var here:=rowpos(dst) if dst>=0 else pointer
-	var anchor:=Vector2(clampf(here.x,159,561),clampf(minf(board_y-73,here.y-111),170,board_y-70))
-	if dst>=0:
-		var r:=tile(dst).grow(-5)
+	var here:=r.get_center() if r.has_area() else pointer
+	var limit:=board_y-(129 if folded else 73)
+	var anchor:=Vector2(clampf(here.x,159,561),clampf(minf(limit,here.y-111),170,limit))
+	if r.has_area():
 		draw_dashed_line(anchor+Vector2(0,36),Vector2(here.x,r.position.y),Color(tint,.86),4,12)
 		for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1),Vector2(1,1)]:
 			var point:Vector2=here+r.size*.5*corner
@@ -294,8 +368,7 @@ func drag_preview():
 	panel(Rect2(anchor-Vector2(149,52),Vector2(298,104)),Color("091730f8"),tint,22,3)
 	var portrait:=anchor-Vector2(91,0)
 	glow(portrait,55,Color(tint,.25))
-	var preview_star:int=unit.star+int(game.pair(drag,dst))
-	sprite("elite" if preview_star>=3 else "guard",unit.kind,portrait,93)
+	sprite("elite" if star>=3 else "guard",kind,portrait,93)
 	label(copy[0],anchor.x+45,anchor.y-18,29,tint,177)
 	label(copy[1],anchor.x+45,anchor.y+19,21,CREAM,177)
 

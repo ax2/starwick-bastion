@@ -45,10 +45,20 @@ godot --path game
 
 - [起始城墙](docs/wall.png) 每路两列。开局 12 位，在备战或交战中点「扩建」，选择任一列的加号，确认后加一位。每列可有 2 至 4 排，全场最多 24 位。首次花 12 枚晶石，此后每次多 4 枚，扩建仅本局生效。[扩建菜单](docs/expand.png) 打开时暂停战斗。
 - 加盖只会升高相应路线。相邻列出现「扩建」时可以直接点它预选该列。点一个末端空位的「移 / 退」，再点另一列的加号即可免费移位。直接选「撤回」，会退还最近一档扩建价格。举例来说，买了两位共花 28 枚，撤回其中任一列的末端空位都可拿回 16 枚，剩下一位再退 12 枚。基础位置、有人驻守的位置、下方仍有阵位的位置不能撤回。
-- 「召唤」优先填入最新的扩建空位。点空位可以直接指定目的地。前排射程远，后排适合补漏。潮歌能帮助上下左右实际相邻的守卫。选中潮歌时，有效的邻位会出现青色提示。朝预警路线的任一阵位合成都能打断。
+- 单击「召唤」优先填入最新的扩建空位。点空位可以直接指定目的地。前排射程远，后排适合补漏。潮歌能帮助上下左右实际相邻的守卫。选中潮歌时，有效的邻位会出现青色提示。朝预警路线的任一阵位合成都能打断。
 - 「收起」只显示三路的代表守卫、人数和容量，仍可攻击、召唤和使用英雄技能。点城墙或「展开」就能继续布阵。
-- [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。
+- [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。也可以查看[满编实战](docs/full-play.png)、[同一帧收起的样子](docs/full-small.png)与[各列分布](docs/full-view.png)。后三张由初始档菲洛和一队在无尽模式自动操作取得，前九波仅用正常收入扩建 12 位、召唤 20 人。
 - 升级前的九格续战会把每名守卫带回原来那一路，补齐三个空位。游戏在波次起点存档，本波内的调整会随下一次存档保留。
+
+### 拖动召唤
+
+<p>
+  <img src="docs/aim-cell.png" width="31%" alt="把青羽拖至选中的空位">
+  <img src="docs/aim-lane.png" width="31%" alt="收起城墙后将霜铃派往右路">
+  <img src="docs/aim-full.png" width="31%" alt="右路已满，松手不消费">
+</p>
+
+按住底部「召唤」向上拖，预览下一名守卫、费用和去向。展开时拖到空位，收起时拖到左、中、右任一兵力条。收起时优先填该路前排，同排从左到右。目标已满、有人或晶石不足时会提示原因，不会替你换路。拖回按钮或拖到接收区外松开可取消。快捷键 Q 和普通点按仍然自动补位。
 
 ### 松手前预览
 
@@ -140,6 +150,7 @@ godot --headless --path game --script res://tests/presentation.gd
 godot --headless --path game --script res://tests/ambush.gd
 godot --headless --path game --script res://tests/ambush.gd -- --simulate
 godot --headless --path game --script res://tests/deployment.gd
+godot --headless --path game --script res://tests/dispatch.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved

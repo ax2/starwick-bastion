@@ -93,6 +93,20 @@ static func reindex_effects(events:Array,removed:int) -> void:
 		if event.get("other",-1)>removed:
 			event.other-=1
 
+# Folded routing only considers the requested two columns. Keep the
+# ordinary new-extension priority for the tap-to-summon command below.
+func lane_vacancy(board:Array,route:int) -> int:
+	var best:=-1
+	var distance:=LIMIT
+	for i in range(board.size()):
+		if board[i]!=null or lane(i)!=route:
+			continue
+		var rank:int=row(i)*WIDTH+cells[i].x
+		if rank<distance:
+			best=i
+			distance=rank
+	return best
+
 func vacancy(board: Array) -> int:
 	for index in range(board.size()-1,BASE-1,-1):
 		if board[index]==null:

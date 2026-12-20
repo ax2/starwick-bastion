@@ -892,6 +892,7 @@ func _notification(what):
 			modal="pause"
 
 func cancel_pointer():
+	deploying=false
 	layout_drag=-1
 	layout_drop=-1
 	pressed = ""
@@ -913,6 +914,13 @@ func pointer_action(p: Vector2,id: int,action: int):
 	if id!=pointer_id:
 		return
 	pointer = p
+	if pressed=="summon" and not deploying and mode=="battle" and modal=="":
+		# A slight jitter inside the command is still a tap. Once the
+		# finger leaves it, coming back must never spend by accident.
+		if p.distance_to(pin)>26 and not hot.get("summon",Rect2()).grow(9).has_point(p):
+			deploying=true
+			tip_time=0
+			selected=-1
 	if modal=="deployment":
 		drag_station(pressed,p,p.distance_to(pin))
 	if drag>=0 and game!=null and game.board[drag]!=null and p.distance_to(pin)>18:
@@ -923,11 +931,19 @@ func pointer_action(p: Vector2,id: int,action: int):
 	var key := pressed
 	var src := drag
 	var moved := dragging
+	var aimed:=deploying
 	var from_cell:=layout_drag
 	var to_cell:=layout_drop
 	cancel_pointer()
 	var drop:=query(p)
-	if modal=="deployment" and from_cell>=0:
+	if aimed:
+		if mode=="battle" and modal=="":
+			var order:=summon_target(p)
+			if order.allowed:
+				try_summon(order.slot)
+			elif order.lane>=0:
+				notify_player(order.reason+"，未消耗晶石",board_y-73)
+	elif modal=="deployment" and from_cell>=0:
 		if layout.replace(layout.arrange(from_cell,to_cell)):
 			audio.play("deploy")
 	elif modal=="help" and manual_tab==0 and key.begins_with("practice_card") and drop.begins_with("practice_card") and key!=drop:

@@ -221,7 +221,93 @@ func check():
 	await rampart_case()
 	await ambush_case()
 	await deployment_case()
+	await dispatch_case()
 	quit()
+
+func aim_call(src:Vector2,dst:Vector2,key:String):
+	app.pointer_action(src,1,1)
+	app.pointer_action(dst,1,0)
+	if not app.deploying:
+		push_error("missed aimed summon "+key)
+	await save_frame(key)
+	app.pointer_action(dst,1,-1)
+	app._process(.16)
+
+func dispatch_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=2
+	app.ui_seed=1
+	app.auto_skill=true
+	app.dispatch("trials")
+	app.dispatch("trial1")
+	app.dispatch("start")
+	for n in range(133):
+		app._process(1.0/30)
+	await save_frame("summon_pull")
+	var src:Vector2=app.hot.summon.get_center()
+	await aim_call(src,app.rowpos(2),"summon_busy")
+	await aim_call(src,app.rowpos(9),"summon_on_wall")
+	await save_frame("summon_landed")
+	app.dispatch("fold")
+	await save_frame("summon_folded")
+	await aim_call(src,app.rowpos(8),"summon_lane")
+	await save_frame("summon_garrison")
+	for k in [5,8]:
+		if not app.game.summon(k):
+			push_error("missing vacancy")
+	await aim_call(src,app.rowpos(2),"summon_full_lane")
+	await aim_call(src,app.rowpos(0),"summon_left")
+	await aim_call(src,app.rowpos(1),"summon_short")
+	await aim_call(src,Vector2(360,app.board_y-321),"summon_cancel")
+	app.dispatch("open_front")
+	await save_frame("summon_unfold")
+	await capacity_run()
+
+func capacity_run():
+	# Same starting roster, costs and income as a new player. The policy
+	# acts once a second and buys wall cells instead of merging.
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=2
+	app.ui_seed=1
+	app.auto_skill=true
+	app.dispatch("trials")
+	app.dispatch("trial1")
+	app.dispatch("start")
+	var b=app.game
+	var full:=false
+	for n in range(18000):
+		if app.modal=="draft":
+			var best:int=b.tactics.offered.find(5)
+			if best<0:
+				best=b.tactics.offered.find(1)
+			app.dispatch("card"+str(maxi(best,0)))
+		if b.state!="live":
+			break
+		if n%30==0 and not full:
+			if b.board.has(null):
+				if b.mana>=b.price():
+					app.dispatch("summon")
+			elif b.mana>=b.ramp.price() and b.ramp.extra.size()<12:
+				app.dispatch("rampart")
+				app.dispatch("grow_col"+str(b.ramp.extra.size()%6))
+				app.dispatch("build_cell")
+			if b.board.size()==24 and not b.board.has(null):
+				full=true
+				print("FULL wave=",b.wave," kills=",b.kills," spent_calls=",b.summons," remaining=",b.mana)
+		app._process(1.0/30)
+		if full and b.foes.size()>=5 and app.intro<=0 and app.tip_time==0 and not app.fx.any(func(e):return e.type=="hero"):
+			await save_frame("real_24")
+			app.dispatch("fold")
+			await save_frame("real_24_fold")
+			app.dispatch("open_front")
+			app.dispatch("rampart")
+			await save_frame("real_24_menu")
+			return
+	push_error("24-person playthrough did not reach the expected scene")
 
 func deployment_case():
 	app.home()

@@ -153,7 +153,8 @@ func effects():
 		var c := Color(C.GUARDS[e.kind].color) if e.get("kind",C.HERO_SOURCE)<C.HERO_SOURCE else GOLD
 		match e.type:
 			"summon":
-				flare(rowpos(e.slot),a,74,c)
+				if not folded:
+					flare(rowpos(e.slot),a,74,c)
 			"merge":
 				var start:=rowpos(e.slot)
 				var lane:int=game.ramp.lane(e.slot)
@@ -374,7 +375,10 @@ func commands():
 	var full:bool=not game.board.has(null)
 	var info:="点空位召唤   ·   点扩建增加阵位"
 	var hint_color:=BLUE
-	if game.ambush.active():
+	if deploying:
+		info="拖到指定路线补位，拖回按钮取消" if folded else "拖到空位召唤，拖出城墙取消"
+		hint_color=TEAL
+	elif game.ambush.active():
 		var route:String=LANE_NAMES[game.ambush.lane]
 		info=("展开阵地，在%s合成" if folded else "在%s合成，封印沙隙")%route+"  +%d 晶石"%Game.Ambush.REWARD
 		hint_color=VIOLET
@@ -384,7 +388,10 @@ func commands():
 		info="%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint]
 		hint_color=Color(data.color)
 	elif folded:
-		info="点城墙展开阵地     ·     收起后仍会自动攻击"
+		info="拖动召唤补位    ·    点城墙展开阵地"
+		if full:
+			info="阵地已满，点城墙展开后合成或回收"
+			hint_color=GOLD
 	elif full:
 		info="已满阵，合成或扩建可增加空位" if game.board.size()<Game.Rampart.LIMIT else "城墙已满，合成或回收可腾出空位"
 		hint_color=GOLD
@@ -402,6 +409,8 @@ func commands():
 	elif game.merges==0:
 		info="拖动同星同伴合成   ·   也可依次点选"
 		hint_color=GOLD
+	elif game.state=="ready":
+		info="可将召唤按钮拖到空位    ·    点击扩建加位"
 	elif floori(t/5.0)%2==1:
 		info="点选敌军集火    ·    再点一次取消"
 	label(info,426,y+25,23,hint_color,539)
@@ -461,7 +470,7 @@ func warning_bar():
 	meter(Rect2(57,r.end.y-8,606,10),game.cast_left/game.cast_limit,RED)
 
 func onboarding():
-	if folded or not first_lesson or game.state!="ready" or dragging or selected>=0:
+	if deploying or folded or not first_lesson or game.state!="ready" or dragging or selected>=0:
 		return
 	var period := fposmod(t*.82,1.0)
 	var opening:Array=game.opening_pair()
@@ -502,8 +511,12 @@ func draw_field():
 			if f.id==game.focus_id:
 				targeting(f)
 				break
-	battlement()
+	if not folded:
+		battlement()
 	effects()
+	if folded:
+		# Hide the start of projectiles behind the compact garrison labels.
+		battlement()
 	warning_bar()
 	sand_alert()
 	header()
@@ -516,7 +529,9 @@ func draw_field():
 		var msg := "首领来袭" if boss else "第 %d 波"%game.wave
 		panel(Rect2(215,board_y*.48,290,72),Color("0b1a36dd"),RED if boss else GOLD,30)
 		label(msg,360,board_y*.48+35,31,RED if boss else GOLD)
-	if drag>=0 and dragging and game.board[drag]!=null:
+	if deploying:
+		summon_preview()
+	elif drag>=0 and dragging and game.board[drag]!=null:
 		drag_preview()
 
 func draw_forecast():
