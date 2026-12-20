@@ -23,6 +23,8 @@ func check():
 	app.save_file = ""
 	app.clock_test = 1800000000
 	root.add_child(app)
+	# Keep the original two-row coordinates for this regression scenario.
+	app.profile.update(app.profile.defaults())
 	app.ui_seed = 8
 	app.set_process(false)
 	app.audio.enabled = false
@@ -225,11 +227,54 @@ func check():
 	await construction_case()
 	await compact_case()
 	await party_wall_case()
+	await reinforce_case()
 	quit()
+
+func reinforce_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=0
+	app.ui_seed=32
+	app.auto_skill=false
+	app.dispatch("battle")
+	var b=app.game
+	await save_frame("new_front")
+	if b.board.size()!=6 or b.mana!=36 or b.opening_pair().size()!=2:
+		push_error("Unexpected first launch")
+	app.dispatch("summon")
+	app.dispatch("summon")
+	app._process(.2)
+	await save_frame("new_full")
+	var src:Vector2=app.hot.summon.get_center()
+	var side:Vector2=app.relief_zone(2).get_center()
+	await aim_call(src,side,"reinforce_right")
+	await save_frame("reinforced")
+	if b.board.size()!=7 or b.mana!=6 or b.ramp.lane(6)!=2:
+		push_error("Incorrect reinforcement")
+	await aim_call(src,app.relief_zone(0).get_center(),"reinforce_short")
+	app.dispatch("start")
+	for k in range(157):
+		app._process(1.0/30)
+	await save_frame("reinforce_play")
+	app.dispatch("fold")
+	await save_frame("reinforce_bar")
+	await aim_call(src,app.receive_zone(0).get_center(),"reinforce_fold")
+	await save_frame("reinforce_added")
+	app.dispatch("open_front")
+	await save_frame("reinforce_open")
+	if b.board.size()!=8 or b.ramp.lane(7)!=0:
+		push_error("Missed folded reinforcement")
+	for k in range(100):
+		app._process(1.0/30)
+	await aim_call(src,app.gap_area(5).get_center(),"reinforce_gap")
+	await save_frame("reinforce_exact")
+	if b.board.size()!=9 or b.ramp.cells[8]!=Vector2i(5,1):
+		push_error("Missed free shortcut")
 
 func party_wall_case():
 	app.home()
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	app.select_stage(0)
 	app.hero=0
 	app.ui_seed=108
@@ -276,7 +321,7 @@ func party_wall_case():
 
 func compact_case():
 	app.home()
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	app.select_stage(0)
 	app.hero=0
 	app.ui_seed=223
@@ -328,7 +373,7 @@ func compact_case():
 
 func construction_case():
 	app.home()
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	app.select_stage(0)
 	app.hero=0
 	app.ui_seed=223
@@ -376,7 +421,7 @@ func aim_call(src:Vector2,dst:Vector2,key:String):
 
 func dispatch_case():
 	app.home()
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	app.select_stage(0)
 	app.hero=2
 	app.ui_seed=1
@@ -429,12 +474,12 @@ func capacity_run():
 		if b.state!="live":
 			break
 		if n%30==0 and not full:
-			if b.board.has(null):
+			if b.board.has(null) or b.board.size()<12:
 				if b.mana>=b.price():
 					app.dispatch("summon")
-			elif b.mana>=b.ramp.price() and b.ramp.extra.size()<12:
+			elif b.mana>=b.ramp.price() and b.board.size()<24:
 				app.dispatch("rampart")
-				app.dispatch("grow_col"+str(b.ramp.extra.size()%6))
+				app.dispatch("grow_col"+str(b.board.size()%6))
 				app.dispatch("build_cell")
 			if b.board.size()==24 and not b.board.has(null):
 				full=true
@@ -452,7 +497,7 @@ func capacity_run():
 
 func deployment_case():
 	app.home()
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	app.select_stage(0)
 	app.hero=0
 	app.ui_seed=72
@@ -497,7 +542,7 @@ func deployment_case():
 
 func ambush_case():
 	app.home()
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	var stars=app.profile.p.stars.duplicate()
 	stars[18]=2
 	app.profile.update({"stars":stars})
@@ -535,7 +580,7 @@ func ambush_case():
 
 func rampart_case():
 	app.home()
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	app.select_stage(0)
 	app.hero=0
 	app.ui_seed=82
@@ -614,7 +659,7 @@ func linked_case():
 	# Post-match profile and deterministic test board to view all four new FX.
 	app.home()
 	app.hero=1
-	app.profile.update(app.profile.fresh())
+	app.profile.update(app.profile.defaults())
 	app.select_stage(0)
 	app.dispatch("formation")
 	app.dispatch("party2")
@@ -688,7 +733,7 @@ func mark_case():
 	await save_frame("rune_field")
 	app.home()
 	# Controlled max-rank preview, independent of the preceding earned marks.
-	var complete=app.profile.fresh()
+	var complete=app.profile.defaults()
 	complete.stars.fill(3)
 	complete.honors.fill(7)
 	complete.marks.fill(3)

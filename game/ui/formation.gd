@@ -125,7 +125,7 @@ func formation_menu(cy: float, leader: int):
 		label(("精简开局" if size_drafts[editing]==1 else "双排开局")+"  %d 位    ·    点布阵调整"%shape.cells.size(),360,y+954,24,TEAL,550)
 	button("back",Rect2(47,y+1040,116,87),"取消","dark",25)
 	button("default_roster",Rect2(171,y+1040,142,87),"重置本队","blue",23)
-	var changed:bool=size_drafts[editing]==1 or not Game.Deployment.equivalent(deploy_drafts[editing],Game.Deployment.DEFAULT)
+	var changed:bool=size_drafts[editing]!=int(editing==0) or not Game.Deployment.equivalent(deploy_drafts[editing],Game.Deployment.starting(editing))
 	button("enter_layout",Rect2(321,y+1040,140,87),"布阵","mint",27)
 	if changed:
 		mark(Vector2(442,y+1056),9,GOLD)

@@ -76,6 +76,23 @@ static func invested(count:int) -> int:
 	# 12 + 16 + ... + (12 + 4 * (count - 1)).
 	return count*(10+2*count) if count>0 else 0
 
+# Convenience summons can only build within the existing free allowance.
+# Fill an uneven lane first, keeping the other lanes as short as possible.
+func free_column(route:=-1) -> int:
+	if route< -1 or route>=lane_rows.size() or cells.size()>=BASE:
+		return -1
+	var best:=-1
+	var score:=100
+	for col in range(WIDTH):
+		var side:=col>>1
+		if (route!=-1 and side!=route) or not can_add(col):
+			continue
+		var rank:int=heights[col]+int(heights[col]==lane_rows[side])*HEIGHT
+		if rank<score:
+			best=col
+			score=rank
+	return best
+
 func price() -> int:
 	var n:=cells.size()-BASE
 	return invested(n+1)-invested(n)

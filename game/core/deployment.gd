@@ -5,6 +5,7 @@ extends RefCounted
 const Wall=preload("res://core/rampart.gd")
 const MEMBERS:=[0,1,2,0]
 const DEFAULT:=[0,1,2,4]
+const FRONT:=[0,1,2,10]
 const EXAMPLES:=[DEFAULT,[0,1,2,9],[1,0,2,10],[11,0,1,2]]
 const LABELS:=["均衡","守左","守中","守右"]
 var cells:=DEFAULT.duplicate()
@@ -27,6 +28,9 @@ static func opening(slots:Array,slim:bool) -> Wall:
 
 static func linked(shape:Wall,a:int,b:int) -> bool:
 	return shape.adjacent(shape.cells.find(Wall.START[a]),shape.cells.find(Wall.START[b]))
+
+static func starting(party:int) -> Array:
+	return FRONT if party==0 else DEFAULT
 
 static func valid(slots:Variant) -> bool:
 	if not slots is Array or slots.size()!=MEMBERS.size():

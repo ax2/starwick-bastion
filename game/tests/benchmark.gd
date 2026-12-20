@@ -10,6 +10,8 @@ func run():
 	app = load("res://main.tscn").instantiate()
 	app.save_file=""
 	root.add_child(app)
+	# Keep the original two-row coordinates for this regression scenario.
+	app.profile.update(app.profile.defaults())
 	app.set_process(false)
 	app.audio.music_on=false
 	app.audio.enabled=false

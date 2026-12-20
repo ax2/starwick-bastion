@@ -675,8 +675,8 @@ func dispatch(key: String):
 				modal="team_links"
 		"default_roster":
 			load_roster(Growth.DEFAULTS[editing])
-			deploy_drafts[editing]=Game.Deployment.DEFAULT.duplicate()
-			size_drafts[editing]=0
+			deploy_drafts[editing]=Game.Deployment.starting(editing).duplicate()
+			size_drafts[editing]=int(editing==0)
 		"enter_layout":
 			if modal=="formation":
 				start_layout()
@@ -754,7 +754,7 @@ func dispatch(key: String):
 					else:
 						confirm_wall_change("阵位已移至"+build_name(build_col))
 		"summon":
-			if not game.board.has(null) and next_column()>=0:
+			if not game.board.has(null) and game.ramp.price()>0 and next_column()>=0:
 				dispatch("rampart")
 			else:
 				try_summon(-1)
@@ -856,11 +856,11 @@ func confirm_wall_change(message:String):
 	tip_time=1.4
 	reclaim_col=-1
 
-func try_summon(idx: int):
-	if game.summon(idx):
+func try_summon(idx: int,column:=-1):
+	if game.summon(idx,column):
 		selected = -1
 	else:
-		notify_player("阵地已满，合成或回收守卫" if not game.board.has(null) else "晶石不足，击退敌人可获得晶石",board_y-90)
+		notify_player("阵地已满，合成或回收守卫" if not game.board.has(null) and game.ramp.price()>0 else "晶石不足，击退敌人可获得晶石",board_y-90)
 
 func go_back():
 	hot.clear()
@@ -963,7 +963,7 @@ func pointer_action(p: Vector2,id: int,action: int):
 		if mode=="battle" and modal=="":
 			var order:=summon_target(p)
 			if order.allowed:
-				try_summon(order.slot)
+				try_summon(order.slot,order.column)
 			elif order.lane>=0:
 				notify_player(order.reason+"，未消耗晶石",board_y-73)
 	elif modal=="deployment" and from_cell>=0:

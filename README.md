@@ -38,14 +38,14 @@ godot --path game
 ## 从单排到 24 人
 
 <p>
-  <img src="docs/slim.png" width="31%" alt="单排六位实战">
+  <img src="docs/slim.png" width="31%" alt="新档一队六位开局">
   <img src="docs/compact.png" width="31%" alt="保留第 4 列后排守卫，另外两路都是单排">
   <img src="docs/slim-stack.png" width="31%" alt="同样的十二个免费阵位，左路八位、中路和右路各两位">
 </p>
 
-想从单排开局，点「编队 → 布阵 → 精简 → 守中 → 启用」。守左、守右也能直接摆成单排。队伍会记住选择。
+新存档一队从单排 6 位开局，已有 4 名守卫。另外两队默认双排。旧档保留原来的站位和设置。想改成单排，点「编队 → 布阵 → 精简 → 守中 → 启用」。守左、守右也能直接摆成单排。队伍会记住选择。
 
-战斗中点「扩建 → 多列调整 → 最少阵位 → 确认调整」只保留前排、已有守卫和他们前方的位置。四人均在前排时可收至单排 6 位。按默认站位，青羽有一人在后排，精简后为 [7 位](docs/slim-plan.png)。仍可拖动、换位、定点召唤和合成。
+战斗中点「扩建 → 多列调整 → 最少阵位 → 确认调整」只保留前排、已有守卫和他们前方的位置。四人均在前排时可收至单排 6 位。选择「均衡」时，青羽有一人在后排，精简后为 [7 位](docs/slim-plan.png)。仍可拖动、换位、定点召唤和合成。
 
 城墙在 720 × 1280 逻辑视口占 103 像素高（单排）、187 像素（双排）、311 像素（四排），收起后统一为 78 像素。这里只计算部署区，另有 146 像素高的操作栏。三路独立增高，六列各有 1 至 4 排。无人驻守的后排可以重新分配，前 12 位免费，形成 4,096 种列高组合。
 
@@ -61,7 +61,7 @@ godot --path game
 - 加盖只会升高相应路线。相邻列出现「扩建」时可以直接点它预选该列。点一个末端空位的「移 / 退」，再点另一列的加号即可免费移位。容量超过 12 时选「撤回」，会退还最近一档扩建价格。免费阵位撤回时不返晶石。举例来说，买了两位共花 28 枚，撤回其中任一列的末端空位都可拿回 16 枚，剩下一位再退 12 枚。首排和有人驻守的位置不能撤回。第二排空位可以在多列页面调整。
 - 单击「召唤」优先填入最新的扩建空位。点空位可以直接指定目的地。前排射程远，后排适合补漏。潮歌能帮助上下左右实际相邻的守卫。选中潮歌时，有效的邻位会出现青色提示。朝预警路线的任一阵位合成都能打断。
 - 「收起」只显示三路的代表守卫、人数和容量，仍可攻击、召唤和使用英雄技能。点城墙或「展开」就能继续布阵。
-- [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。也可以查看[满编实战](docs/full-play.png)、[同一帧收起的样子](docs/full-small.png)与[各列分布](docs/full-view.png)。后三张由初始档菲洛和一队在无尽模式自动操作取得，前九波仅用正常收入扩建 12 位、召唤 20 人。
+- [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。也可以查看[满编实战](docs/full-play.png)、[同一帧收起的样子](docs/full-small.png)与[各列分布](docs/full-view.png)。后三张由初始档菲洛和一队在无尽模式自动操作取得，从单排 6 位出发，只用战斗收入补开 6 个免费位置、购买 12 个扩建位和召唤 20 名守卫。第 10 波击杀累计 117 时达到 24 人，余 2 晶石。
 - 升级前的九格续战会把每名守卫带回原来那一路，补齐三个空位。游戏在波次起点存档，本波内的调整会随下一次存档保留。
 
 ### 一次调整多列
@@ -77,6 +77,18 @@ godot --path game
 - 「按余额扩建」按现有晶石预览能加几位，优先补齐较短的列。「收至两排」只撤下第三、四排可移出的空位，保留已驻守位置和它们依赖的阵位。「最少阵位」还会撤下可移出的第二排。
 - 预览可以反复修改、撤销或恢复原状。预览时战斗暂停，按确认才生效。点「取消」直接返回战场。「单列调整」或系统返回键会回到单列页面。
 
+### 满员时也能召唤
+
+<p>
+  <img src="docs/relief-aim.png" width="31%" alt="单排满员后，拖到右路增援">
+  <img src="docs/relief-fold.png" width="31%" alt="收起状态指定增援左路">
+  <img src="docs/relief-gap.png" width="31%" alt="不等高时，直接拖到增援小格">
+</p>
+
+- 阵地满员并且少于 12 位时，点击「召唤」会先免费补一个阵位，优先填同路两列的高度差，再选矮列。只收守卫本身的召唤费。
+- 按住「召唤」上拖，满路上方出现临时增援区。拖到指定路补开一位，也可以拖到列内标有「增援」的小格。收起后拖到满路也能补开。松手前先看费用和目标路线。
+- 当已有 12 个阵位，新增的阵位都需要单独确认。召唤和拖动不会自动支付扩建费。点「扩建」可提前加盖或重排空位。
+
 ### 拖动召唤
 
 <p>
@@ -85,7 +97,7 @@ godot --path game
   <img src="docs/aim-full.png" width="31%" alt="右路已满，松手不消费">
 </p>
 
-按住底部「召唤」向上拖，预览下一名守卫、费用和去向。展开时拖到空位，收起时拖到左、中、右任一兵力条。收起时优先填该路前排，同排从左到右。目标已满、有人或晶石不足时会提示原因，不会替你换路。拖回按钮或拖到接收区外松开可取消。快捷键 Q 和普通点按仍然自动补位。
+按住底部「召唤」向上拖，预览下一名守卫、费用和去向。展开时拖到空位，收起时拖到左、中、右任一兵力条。收起时优先填该路前排，同排从左到右。目标没有免费增援位置、格内有人或晶石不足时会提示原因，不会替你换路。拖回按钮或拖到接收区外松开可取消。快捷键 Q 和普通点按仍然自动补位。
 
 ### 松手前预览
 
@@ -181,6 +193,7 @@ godot --headless --path game --script res://tests/dispatch.gd
 godot --headless --path game --script res://tests/construction.gd
 godot --headless --path game --script res://tests/stretch.gd
 godot --headless --path game --script res://tests/opening.gd
+godot --headless --path game --script res://tests/relief.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
@@ -190,9 +203,12 @@ godot --headless --path game --script res://tests/sunspire.gd -- --simulate
 godot --headless --path game --script res://tests/lineup.gd -- --simulate
 godot --headless --path game --script res://tests/lineup.gd -- --finale
 godot --headless --path game --script res://tests/simulate.gd -- --campaign
+godot --headless --path game --script res://tests/starting_cohort.gd
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --expanded
 ```
+
+开局对照测试使用相同召唤、合成和选牌策略，在 20 关中对比双排、单排和守中单排。每组使用三位英雄和五个种子，共 900 局。数据只反映该自动操作策略。
 
 性能测试在 36 个敌人同时在场的合成场景中运行。把 `--profile` 放在 `--` 后可临时关闭垂直同步和帧率上限。添加 `--expanded` 测 24 人，`--folded` 测收起，`--light` 测低画质，`--no-effects` 用于排查特效开销。每次预热 30 帧再统计 360 帧。测试参数不会改变正常游戏的画质设置。
 

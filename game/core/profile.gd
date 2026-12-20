@@ -40,7 +40,16 @@ func _init(location := DEFAULT_PATH):
 		readonly = true
 		notice = "存档无法读取，旧数据将保留"
 
+# Only a new profile starts in one row. Missing fields in legacy saves
+# keep the original team coordinates and the wide opening.
 func fresh() -> Dictionary:
+	var data:=defaults()
+	data.compact_start[0]=1
+	for i in range(Growth.Deployment.FRONT.size()):
+		data.deployments[i]=Growth.Deployment.FRONT[i]
+	return data
+
+func defaults() -> Dictionary:
 	return {"version":VERSION,"checkpoint":"","quality":2,"gold":150,"xp":0,"honors":Pacts.blank(),"stars":Map.new_stars(),"stage":0,
 		"hero":0,"auto":false,"music":true,"sound":true,"particles":true,"numbers":true,
 		"shake":true,"kills":0,"merges":0,"wins":0,"runs":0,"best":0,"breaks":0}.merged(Growth.blank()).merged(Market.blank()).merged(Trials.defaults())
@@ -51,7 +60,7 @@ func number(x) -> bool:
 func validate(src) -> Dictionary:
 	if not src is Dictionary or not number(src.get("version")) or src.version<1 or src.version>VERSION or not src.has_all(["gold","stars","xp","stage","hero"]):
 		return {}
-	var data := fresh()
+	var data := defaults()
 	for key in data:
 		if not src.has(key):
 			continue

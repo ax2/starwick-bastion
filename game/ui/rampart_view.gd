@@ -157,19 +157,27 @@ func lane_masonry(lane:int):
 	gem(Vector2(left,joint+12),5,GOLD)
 	gem(Vector2(left,base-7),5,GOLD)
 
+func gap_area(col:int) -> Rect2:
+	var row:int=game.ramp.heights[col]
+	var lane:=col>>1
+	if row>=game.ramp.lane_rows[lane]:
+		return Rect2()
+	var center:=Vector2(col_x(col),lane_y(lane)+17+pitch*(row+.5))
+	return Rect2(center-Vector2(49,pitch*.44),Vector2(98,pitch*.88))
+
 func build_shortcuts():
 	for col in range(6):
 		var row:int=game.ramp.heights[col]
 		var lane:=col>>1
 		if row>=game.ramp.lane_rows[lane]:
 			continue
-		var p:=Vector2(col_x(col),lane_y(lane)+17+pitch*(row+.5))
-		var r:=Rect2(p-Vector2(49,pitch*.44),Vector2(98,pitch*.88))
+		var r:=gap_area(col)
+		var p:=r.get_center()
 		var key:="extend"+str(col)
 		interactive(key,r)
 		var ink:=TEAL if game.mana>=game.ramp.price() else BLUE
 		panel(r.grow(-4),Color("173c4e9c") if pressed!=key else Color("245f76"),Color(ink,.43),13)
-		label("扩建",p.x,p.y-11,18,ink,84,3)
+		label("增援" if deploying and game.ramp.price()==0 else "扩建",p.x,p.y-11,18,ink,84,3)
 		if game.ramp.price()>0:
 			icon(1,p.x-17,p.y+12,23)
 			label(str(game.ramp.price()),p.x+10,p.y+12,20,ink,51,3)
@@ -298,23 +306,48 @@ func receive_zone(lane:int) -> Rect2:
 	# The extra band only exists while pulling a recruit from the command bar.
 	return Rect2(lane_x(lane)-111,board_y-62,222,wall_height+62)
 
+func relief_zone(lane:int) -> Rect2:
+	return Rect2(lane_x(lane)-106,lane_y(lane)-80,212,78)
+
+func relief_column(lane:int) -> int:
+	if game.ramp.lane_vacancy(game.board,lane)>=0:
+		return -1
+	return game.ramp.free_column(lane)
+
 func summon_target(p:Vector2) -> Dictionary:
-	var result:={"slot":-1,"lane":-1,"allowed":false,"reason":"松开取消"}
+	var result:={"slot":-1,"lane":-1,"column":-1,"gap":false,"allowed":false,"reason":"松开取消"}
 	if folded:
 		for lane in range(3):
 			if receive_zone(lane).has_point(p):
 				result.lane=lane
 				result.slot=game.ramp.lane_vacancy(game.board,lane)
+				if result.slot<0:
+					result.column=game.ramp.free_column(lane)
 				break
 	else:
 		result.slot=slot_at(p,true)
 		if result.slot>=0:
 			result.lane=game.ramp.lane(result.slot)
+		elif game.board.size()<Game.Rampart.BASE:
+			for i in range(Game.Rampart.WIDTH):
+				if gap_area(i).has_point(p):
+					result.lane=i>>1
+					result.column=i
+					result.gap=true
+					break
+			for lane in range(3):
+				if not relief_zone(lane).has_point(p):
+					continue
+				var col:=relief_column(lane)
+				if col>=0:
+					result.column=col
+					result.lane=lane
+				break
 	if result.lane<0:
 		return result
-	if result.slot<0:
+	if result.slot<0 and result.column<0:
 		result.reason=LANE_NAMES[result.lane]+"已满"
-	elif game.board[result.slot]!=null:
+	elif result.slot>=0 and game.board[result.slot]!=null:
 		result.reason="已有守卫"
 	elif not game.can_play():
 		result.reason="暂不可用"
@@ -335,16 +368,21 @@ func summon_preview():
 	var copy:=[drop.reason,"不会消耗晶石",ink]
 	if drop.allowed:
 		copy[0]="%s  %d 星"%[C.GUARDS[id].name,star]
-		copy[1]="%s第%d排 · %d 晶石"%[LANE_NAMES[route],game.ramp.row(dst)+1,game.price()]
+		if drop.column>=0:
+			copy[1]="%s增援 · %d 晶石"%[LANE_NAMES[route],game.price()]
+		else:
+			copy[1]="%s第%d排 · %d 晶石"%[LANE_NAMES[route],game.ramp.row(dst)+1,game.price()]
 	var target:=Rect2()
 	if folded:
 		for lane in range(3):
 			var n:int=game.ramp.heights[lane*2]+game.ramp.heights[lane*2+1]-lane_count(lane)
-			var edge:=ink if lane==route else (TEAL if n>0 else RED)
+			var free:bool=n==0 and game.ramp.free_column(lane)>=0
+			var edge:=ink if lane==route else (TEAL if n>0 or free else RED)
 			var r:=receive_zone(lane).grow(-4)
 			panel(r,Color(edge,.13 if route==lane else .04),edge,19,3 if route==lane else 1)
 			panel(Rect2(r.position,Vector2(r.size.x,52)),Color("0c1b39f2"),edge,16)
-			label("可放 %d 人"%n if n>0 else "已满",lane_x(lane),r.position.y+25,23,edge,186)
+			var text:="可放 %d 人"%n if n>0 else ("免费加位" if free else "已满")
+			label(text,lane_x(lane),r.position.y+25,23,edge,186)
 			if lane==route:
 				target=r
 	elif dst>=0:
@@ -352,12 +390,29 @@ func summon_preview():
 		panel(target,Color(ink,.19),ink,14,2)
 		if drop.allowed:
 			sprite("guard",id,rowpos(dst)-Vector2(0,6),minf(74,pitch),Color(1,1,1,.75))
+	if drop.gap:
+		target=gap_area(drop.column)
+	if not folded and game.board.size()<Game.Rampart.BASE:
+		for lane in range(3):
+			if relief_column(lane)<0:
+				continue
+			var active:bool=route==lane and drop.column>=0 and not drop.gap
+			var edge:=ink if active else TEAL
+			var area:=relief_zone(lane).grow(-3)
+			var center:=area.get_center()
+			panel(area,Color("125361f2") if active else Color("091b33ed"),edge,17,3 if active else 2)
+			label(LANE_NAMES[lane]+"增援",center.x,center.y-14,25,edge,195)
+			label("免费加 1 位",center.x,center.y+15,20,CREAM,195)
+			if active:
+				target=area
 	float_guard(id,star,copy,target)
 
 func float_guard(kind:int,star:int,copy:Array,r:Rect2):
 	var tint:Color=copy[2]
 	var here:=r.get_center() if r.has_area() else pointer
 	var limit:=board_y-(129 if folded else 73)
+	if deploying and not folded and game.board.size()<Game.Rampart.BASE:
+		limit=board_y-145
 	var anchor:=Vector2(clampf(here.x,159,561),clampf(minf(limit,here.y-111),170,limit))
 	if r.has_area():
 		draw_dashed_line(anchor+Vector2(0,36),Vector2(here.x,r.position.y),Color(tint,.86),4,12)

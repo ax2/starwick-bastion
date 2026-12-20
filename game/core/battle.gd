@@ -195,11 +195,17 @@ func remodel(col:int,destination:=-1) -> bool:
 		board.append(null)
 	return true
 
-func summon(index := -1) -> bool:
+func summon(index := -1, column := -1) -> bool:
 	if not can_play() or mana < price():
 		return false
-	if index == -1:
+	if index == -1 and column == -1:
 		index = ramp.vacancy(board)
+		if index<0:
+			column=ramp.free_column()
+	if column!=-1:
+		if index!=-1 or ramp.price()!=0 or not expand(column):
+			return false
+		index=board.size()-1
 	if index < 0 or index >= board.size() or board[index] != null:
 		return false
 	mana -= price()

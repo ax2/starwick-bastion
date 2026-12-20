@@ -64,12 +64,13 @@ func positions():
 func storage():
 	var path:="user://deployment-%d-%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	var save=Save.new(path)
-	var old:Dictionary=save.fresh()
+	var old:Dictionary=save.defaults()
+	old.erase("compact_start")
 	old.erase("deployments")
 	old.gold=299
 	old.party=2
 	var migrated=save.validate(JSON.parse_string(JSON.stringify(old)))
-	var defaults:Array=save.p.deployments
+	var defaults:Array=save.defaults().deployments
 	var other:=save.fresh()
 	for key in other:
 		if other[key] is Array:
@@ -120,6 +121,8 @@ func touch():
 	app=load("res://main.tscn").instantiate()
 	app.save_file=""
 	root.add_child(app)
+	# Keep the original two-row coordinates for this regression scenario.
+	app.profile.update(app.profile.defaults())
 	app.audio.enabled=false
 	app.audio.music_on=false
 	app.set_process(false)

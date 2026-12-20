@@ -376,7 +376,9 @@ func commands():
 	var info:="点空位召唤   ·   点扩建增加阵位"
 	var hint_color:=BLUE
 	if deploying:
-		info="拖到指定路线补位，拖回按钮取消" if folded else "拖到空位召唤，拖出城墙取消"
+		info="拖到指定路线补位，拖回按钮取消" if folded else "拖到空位召唤，拖回按钮取消"
+		if game.board.size()<Game.Rampart.BASE and (full or relief_column(0)>=0 or relief_column(1)>=0 or relief_column(2)>=0):
+			info="拖到满路增援，只收召唤费" if folded else "拖至增援区加位，只收召唤费"
 		hint_color=TEAL
 	elif game.ambush.active():
 		var route:String=LANE_NAMES[game.ambush.lane]
@@ -388,7 +390,7 @@ func commands():
 		info="%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint]
 		hint_color=Color(data.color)
 	elif full and game.board.size()<Game.Rampart.BASE:
-		info="点扩建，还可免费增加 %d 个阵位"%(Game.Rampart.BASE-game.board.size())
+		info="召唤时免费加位   ·   还可增加 %d 位"%(Game.Rampart.BASE-game.board.size())
 		hint_color=TEAL
 	elif folded:
 		info="拖动召唤补位    ·    点城墙展开阵地"
@@ -420,7 +422,7 @@ func commands():
 	button("fold",Rect2(15,y+7,121,59),"展开" if folded else "收起","dark",24)
 	icon(1,42,y+102,48)
 	label(str(game.mana),96,y+101,30,TEAL,76)
-	var summon_style:="gold" if game.mana>=game.price() and not full else "off"
+	var summon_style:="gold" if game.mana>=game.price() and (not full or game.ramp.price()==0) else "off"
 	button("summon",Rect2(145,y+50,223,84),"      召唤 %d"%game.price(),summon_style,28)
 	sprite("guard",game.bag[0],Vector2(183,y+89),62)
 	if game.next_star()==2:
@@ -538,7 +540,8 @@ func draw_field():
 	header()
 	commands()
 	if game.state=="ready":
-		draw_forecast()
+		if not deploying and not dragging:
+			draw_forecast()
 		onboarding()
 	elif intro>0 and game.cast_lane<0 and not game.ambush.active() and not fx.any(func(e):return e.type=="hero"):
 		var boss: bool = game.boss_wave()
