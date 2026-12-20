@@ -36,11 +36,20 @@ func trials_menu(cy: float):
 		label(details[j][1],425,v-21,24,CREAM,423)
 		label(details[j][2],425,v+19,22,BLUE,424)
 		label("准备迎战   >",424,v+73,24,color)
-	button("voyage",Rect2(58,y+817,604,82),"星海远征    ·    最高 %d 阶"%profile.p.voyage_clear,"mint",28,15)
+	button("voyage",Rect2(58,y+817,288,82),"星海远征","mint",27,15)
+	button("drill_menu",Rect2(358,y+817,304,82),"演练 6 至 24 人","gold",25,5)
 	label("每日轮换剩余   "+Market.countdown(utc),360,y+925,22,TEAL)
 	button("back",Rect2(75,y+961,570,75),"返回主城","blue",28)
 
 func create_run(seed_value: int,place: int,step: int,selected_hero: int,automatic: bool) -> Game:
+	if trial==Trials.Kind.DRILL:
+		var player:Dictionary=profile.p
+		var scene:int=training.scene
+		var practice:=Game.new(5561+scene,scene,selected_hero,4 if scene==3 else 0,Growth.party(player))
+		Growth.prepare(practice,player)
+		training.place(practice)
+		practice.tactics.automatic=automatic
+		return practice
 	update_market_time()
 	var day := Market.day(utc)
 	if trial!=Trials.Kind.STORY:

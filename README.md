@@ -35,6 +35,25 @@ godot --path game
 | Tab | 切换 1 倍和 2 倍速 |
 | Esc | 返回或暂停 |
 
+## 立即试用 24 人阵地
+
+<p>
+  <img src="docs/practice-full.png" width="31%" alt="阵地演练预置 24 人">
+  <img src="docs/practice-shape.png" width="31%" alt="六列独立调整，左五、中三、右五">
+  <img src="docs/practice-compare.png" width="31%" alt="同一场景下 18 人与 24 人的对照战报">
+</p>
+
+主城点 **试炼 → [演练 6 至 24 人](docs/practice-entry.png)**。选整排预设，或逐列按加减号改变高度，点「准备演练」就能带着预览的守卫进入[备战](docs/practice-start.png)。战斗中能继续合成、换位、扩建和增援。每次演练只有一波，初始 700 枚演练晶石，采用当前队伍和英雄养成。没有局外奖励，不消耗补给，不修改正式战役或续战进度。
+
+| 场景 | 练习目标 |
+| --- | --- |
+| 星桥潮涌 | 守住 30 名来敌，结束时满城防 |
+| 冰峡疾袭 | 拦下所有突袭者 |
+| 魔龙吐息 | [打断两次施法](docs/practice-dragon.png)并击退首领，魔龙突破即失败 |
+| 沙隙伏兵 | 在紫色预警路合成，封印沙隙并守住城门 |
+
+轻松、标准、强敌和极限各有独立记录。相同场景的敌人出场顺序和基础进攻路线固定，便于比较不同阵型。结果显示当前和上一次同场景、同难度的入场人数、城防、时间与合成数。中途退出不更新结果，关闭游戏后演练对照清空。
+
 ## 从单排到 24 人
 
 <p>
@@ -234,6 +253,8 @@ godot --headless --path game --script res://tests/relief.gd
 godot --headless --path game --script res://tests/sight.gd
 godot --headless --path game --script res://tests/viewport.gd
 godot --headless --path game --script res://tests/tray.gd
+godot --headless --path game --script res://tests/drill.gd
+godot --headless --path game --script res://tests/drill_cohort.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
@@ -247,6 +268,8 @@ godot --headless --path game --script res://tests/starting_cohort.gd
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --expanded
 ```
+
+演练测试涵盖所有列高组合。演练对照脚本使用初始一队的三名英雄、四个场景、四档压力、四个整排人数和三种策略，共 576 局。策略分别为自动英雄技能、自动技能加反制、自动技能加反制和合成补员。
 
 开局对照测试使用相同召唤、合成和选牌策略，在 20 关中对比双排、单排和守中单排。每组使用三位英雄和五个种子，共 900 局。数据只反映该自动操作策略。
 

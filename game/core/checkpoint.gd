@@ -9,7 +9,7 @@ const FLOATS = ["elapsed","income_time","power_mod","speed_mod","cold_mod","puls
 const ARRAYS = ["board","bag","lineup","mastery","marks","reactions","blocked","hits_by_kind","escapes","routes","sigils"]
 
 static func capture(g) -> String:
-	if g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
+	if g.kind==Game.Trials.Kind.DRILL or g.state!="live" or not g.foes.is_empty() or g.spawned!=0:
 		return ""
 	return encode(snapshot(g))
 

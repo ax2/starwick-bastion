@@ -12,6 +12,7 @@ var depth := 1
 var routes := []
 var choices := []
 var start_day := 0
+var drill_pressure:=1
 var mission := 0
 var contract: Array
 var reward_claimed := false
@@ -126,6 +127,8 @@ func start() -> void:
 	start_wave()
 
 func boss_wave() -> bool:
+	if kind==Trials.Kind.DRILL:
+		return region==2
 	return wave%3==0 if kind==Trials.Kind.VOYAGE else (wave%5==0 or kind==Trials.Kind.RUSH)
 
 func start_wave() -> void:
@@ -727,7 +730,8 @@ func tick() -> void:
 		if spawn_cd <= 0:
 			var k: int = queue.pop_front()
 			if spawned%3==0:
-				cluster_lane = rng.randi_range(0,2)
+				# Practice spawns must not depend on summons consuming a shuffle.
+				cluster_lane = (region+int(spawned/3.0)*2)%3 if kind==Trials.Kind.DRILL else rng.randi_range(0,2)
 			var lane := (cluster_lane+spawned)%3
 			if C.boss(k):
 				lane = 1
@@ -735,7 +739,8 @@ func tick() -> void:
 			if oaths & Pacts.PLATE and spawned%3==1 and not C.boss(k):
 				incoming.shell=2
 			spawned += 1
-			spawn_cd = maxf(1.22,2.54-0.18*wave) if spawned%3==0 else 0.24
+			var interval:float=Trials.Drill.SPACING[region] if kind==Trials.Kind.DRILL else maxf(1.22,2.54-0.18*wave)
+			spawn_cd = interval if spawned%3==0 else 0.24
 	for lane in range(3):
 		blocked[lane] = maxf(0,blocked[lane]-DT)
 	for i in range(board.size()):
@@ -762,7 +767,7 @@ func tick() -> void:
 			if C.boss(f.kind):
 				cast_lane = -1
 				boss_type = -1
-				if kind in [Trials.Kind.RUSH,Trials.Kind.VOYAGE] or mission==19:
+				if kind in [Trials.Kind.RUSH,Trials.Kind.VOYAGE,Trials.Kind.DRILL] or mission==19:
 					gate = 0
 			audit.breach(f.lane,f.kind,before-gate)
 			escapes[f.lane] += 1

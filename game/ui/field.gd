@@ -1,5 +1,7 @@
 extends "res://ui/aim_view.gd"
 
+var training:=preload("res://ui/drill_view.gd").new()
+
 func process_effects(delta: float):
 	intro = maxf(0,intro-delta)
 	shake = maxf(0,shake-delta*32)
@@ -356,6 +358,8 @@ func header():
 	meter(Rect2(83,52,148,18),game.gate/float(game.max_gate),Color("59e3b4") if game.gate>3 else Color("ff7772"))
 	label("城防  %d / %d"%[game.gate,game.max_gate],156,31,23,CREAM,159)
 	var name := "第 %d / %d 波"%[game.wave,game.total] if game.total>0 else "无尽  %d 波"%game.wave
+	if game.kind==Game.Trials.Kind.DRILL:
+		name="演练 · "+training.PRESSURE[training.pressure]
 	var progress := float(game.spawned)/maxi(1,game.spawned+game.queue.size())
 	var color := Color("fcb453")
 	for f in game.foes:
@@ -412,6 +416,9 @@ func commands(sight:Dictionary):
 	elif full:
 		info="已满阵，合成或扩建可增加空位" if game.board.size()<Game.Rampart.LIMIT else "城墙已满，合成或回收可腾出空位"
 		hint_color=GOLD
+	elif game.kind==Game.Trials.Kind.DRILL and game.state=="live":
+		info=training.GOALS[training.scene]
+		hint_color=TEAL
 	elif game.oaths and (game.state=="ready" or floori(t/4.0)%2==0):
 		info="誓约   ·   "+Game.Pacts.labels(game.oaths)
 		hint_color=GOLD
@@ -609,6 +616,9 @@ func draw_field(allow_sight:=true):
 func draw_forecast():
 	var y := board_y*.52
 	var def = C.REGIONS[game.region]
+	if game.kind==Game.Trials.Kind.DRILL:
+		training.ready(self,y)
+		return
 	if game.kind!=0:
 		var headline: String = Game.Trials.NAMES[game.kind]
 		var desc: String = ["","每 5 波切换战区，暂停可撤离","连续击退三位首领，突破即失败",Game.Trials.DAILY_RULES[game.start_day%4][1],"守住九波，首领突破即失败"][game.kind]

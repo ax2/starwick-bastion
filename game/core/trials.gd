@@ -1,8 +1,9 @@
 extends RefCounted
 const C = preload("res://core/catalog.gd")
 const Voyage = preload("res://core/voyage.gd")
-enum Kind { STORY, ENDLESS, RUSH, DAILY, VOYAGE }
-const NAMES = ["战役","无尽长夜","首领连战","每日挑战","星海远征"]
+const Drill=preload("res://core/drill.gd")
+enum Kind { STORY, ENDLESS, RUSH, DAILY, VOYAGE, DRILL }
+const NAMES = ["战役","无尽长夜","首领连战","每日挑战","星海远征","阵地演练"]
 const DAILY_RULES = [
 	["风暴天","敌军速度 +25%，我方攻击速度 +20%"],
 	["寒月夜","敌军额外冰像，所有寒霜持续翻倍"],
@@ -38,6 +39,8 @@ static func setup(b,kind: int,day: int,depth:=1):
 static func tune(b):
 	var w: int = b.wave
 	match b.kind:
+		Kind.DRILL:
+			Drill.wave(b)
 		Kind.VOYAGE:
 			Voyage.tune(b)
 		Kind.ENDLESS:

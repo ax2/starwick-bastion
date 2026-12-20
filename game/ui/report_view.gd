@@ -20,7 +20,7 @@ func report_menu(cy: float):
 		1: perks_panel(y)
 		2: lanes_panel(y)
 		3: defense_report(y)
-	if report_page==3 and game.state in ["lost","won","retired"] and game.kind!=Trials.Kind.DAILY:
+	if report_page==3 and game.state in ["lost","won","retired"] and game.kind not in [Trials.Kind.DAILY,Trials.Kind.DRILL]:
 		button("back",Rect2(64,y+995,210,84),"返回","blue",28)
 		button("post_team",Rect2(293,y+995,363,84),"调整出战阵容","gold",28,5)
 	else:

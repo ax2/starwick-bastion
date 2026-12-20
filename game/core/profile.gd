@@ -174,7 +174,7 @@ func level() -> int:
 	return 1+int((sqrt(1+p.xp/25.0)-1)*.5)
 
 func settle(battle) -> Dictionary:
-	if battle.reward_claimed or battle.state not in ["won","lost","retired"]:
+	if battle.kind==Trials.Kind.DRILL or battle.reward_claimed or battle.state not in ["won","lost","retired"]:
 		return {}
 	var next := p.duplicate(true)
 	var id: int = battle.mission

@@ -71,6 +71,8 @@ func apply_quality():
 	Engine.max_fps = [30,45,60][quality]
 
 func checkpoint():
+	if game.kind==Trials.Kind.DRILL:
+		return
 	var raw := Book.capture(game)
 	if raw=="" or not profile.update({"checkpoint":raw}):
 		notify_player("未能保存续战记录",board_y-120)
@@ -134,7 +136,11 @@ func new_battle(mask:=0):
 	audio.score("siege")
 
 func done():
-	reward = profile.settle(game)
+	if trial==Trials.Kind.DRILL:
+		training.finish(game,profile.p.party)
+		reward={}
+	else:
+		reward = profile.settle(game)
 	result_stars = 0
 	if game.state=="won":
 		result_stars = 1 + int(game.gate >= game.max_gate*0.5) + int(game.gate==game.max_gate)
@@ -176,7 +182,7 @@ func _draw():
 		canvas_offset=jitter
 		draw_set_transform(jitter)
 		draw_field(modal=="")
-		if game.state=="ready" and selected<0 and not deploying and merge_tray.lane<0 and profile.p.equipped and trial!=Trials.Kind.DAILY:
+		if game.state=="ready" and selected<0 and not deploying and merge_tray.lane<0 and profile.p.equipped and trial not in [Trials.Kind.DAILY,Trials.Kind.DRILL]:
 			var item = Market.RATIONS[profile.p.equipped-1]
 			panel(Rect2(111,board_y-135,498,74),NIGHT,TEAL,26)
 			icon(item[2],161,board_y-98,57)
@@ -311,6 +317,12 @@ func draw_panel():
 	if modal=="route":
 		route_menu(cy)
 		return
+	if modal=="drill_menu":
+		training.menu(self,cy)
+		return
+	if modal=="outcome" and trial==Trials.Kind.DRILL:
+		training.result(self,cy)
+		return
 	if modal=="trials":
 		trials_menu(cy)
 		return
@@ -348,7 +360,10 @@ func draw_panel():
 			button("report",Rect2(102,y+273,164,86),"战况","blue",26)
 			button("guide",Rect2(278,y+273,164,86),"图鉴","blue",26)
 			button("settings",Rect2(454,y+273,164,86),"设置","blue",26)
-			button("retire",Rect2(102,y+377,516,82),"撤离并结算" if trial==1 and game.wave>1 else "结束本局并返回","dark",27)
+			if trial==Trials.Kind.DRILL:
+				button("drill_menu",Rect2(102,y+377,516,82),"结束演练并调整阵地","dark",27)
+			else:
+				button("retire",Rect2(102,y+377,516,82),"撤离并结算" if trial==1 and game.wave>1 else "结束本局并返回","dark",27)
 		"settings":
 			var states := [audio.music_on,audio.enabled,theme_fx,show_damage,rumble]
 			var names := ["背景音乐","战斗音效","粒子光效","伤害数字","震动反馈"]
@@ -639,6 +654,16 @@ func dispatch(key: String):
 			if modal=="voyage" and expedition_depth<=Voyage.highest(profile.p):
 				trial=Trials.Kind.VOYAGE
 				new_battle()
+		"drill_menu":
+			if modal=="trials" or (trial==Trials.Kind.DRILL and modal in ["pause","outcome"]):
+				if mode=="battle":
+					home()
+				previous="trials"
+				modal="drill_menu"
+		"rehearse":
+			if modal=="drill_menu":
+				trial=Trials.Kind.DRILL
+				new_battle()
 		"trials":
 			if modal=="outcome":
 				home()
@@ -668,7 +693,7 @@ func dispatch(key: String):
 			edit_teams()
 			open_info("formation")
 		"post_team":
-			if modal=="report" and previous=="outcome" and trial!=Trials.Kind.DAILY:
+			if modal=="report" and previous=="outcome" and trial not in [Trials.Kind.DAILY,Trials.Kind.DRILL]:
 				edit_teams()
 				modal="formation"
 				viewed=game.audit.suggestion(game.lineup,report_lane).guard
@@ -808,7 +833,9 @@ func dispatch(key: String):
 					checkpoint()
 					modal=""
 					audio.play("skill")
-			elif key.begins_with("trial") and modal=="trials":
+			elif modal=="drill_menu":
+				training.adjust(key)
+			elif key in ["trial1","trial2","trial3"] and modal=="trials":
 				trial = int(key.right(1))
 				new_battle()
 			elif modal=="market":

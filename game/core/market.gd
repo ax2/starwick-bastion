@@ -1,7 +1,7 @@
 extends RefCounted
 const Map = preload("res://core/campaign.gd")
 const Book = preload("res://core/checkpoint.gd")
-enum Start { BLOCKED, SAVED, GUEST }
+enum Start { BLOCKED, SAVED, GUEST, DRILL }
 const Growth = preload("res://core/growth.gd")
 const RATIONS = [
 	["星矿补给","开战获得 18 晶石",1,39],
@@ -137,6 +137,9 @@ static func carry(s,id: int) -> String:
 static func launch(s,battle) -> Start:
 	if battle.state!="ready":
 		return Start.BLOCKED
+	if battle.kind==Book.Game.Trials.Kind.DRILL:
+		battle.start()
+		return Start.DRILL
 	var k: int = -1 if battle.kind==Book.Game.Trials.Kind.DAILY else s.p.equipped-1
 	if k>=RATIONS.size() or (k>=0 and s.p.items[k]<=0):
 		return Start.BLOCKED

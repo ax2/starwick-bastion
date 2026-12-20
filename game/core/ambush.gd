@@ -24,7 +24,7 @@ func setup(g):
 	group=-1
 	if classic or g.boss_wave():
 		return
-	if g.kind==g.Trials.Kind.STORY and g.mission>=17:
+	if g.kind in [g.Trials.Kind.STORY,g.Trials.Kind.DRILL] and g.mission>=17:
 		if g.mission==17 and g.wave==1:
 			return
 		group=g.mission-17

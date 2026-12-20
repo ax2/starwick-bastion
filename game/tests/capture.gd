@@ -32,6 +32,10 @@ func check():
 	app.audio.score("dawn")
 	if "--cutout" in OS.get_cmdline_user_args():
 		app.fit_space(Rect2(0,128,720,1152))
+	if "--exercise" in OS.get_cmdline_user_args():
+		await drill_case()
+		quit()
+		return
 	if "--tray" in OS.get_cmdline_user_args():
 		await capacity_run()
 		await tray_case()
@@ -241,7 +245,99 @@ func check():
 	await reinforce_case()
 	await sight_case()
 	await tray_case()
+	await drill_case()
 	quit()
+
+func drill_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.current_stage=0
+	app.region=0
+	app.hero=0
+	app.auto_skill=false
+	app.dispatch("trials")
+	await save_frame("drill_entry")
+	app.dispatch("drill_menu")
+	await save_frame("drill_full")
+	app.dispatch("ranks1")
+	await save_frame("drill_six")
+	for key in ["deeper0","deeper0","deeper1","deeper2","deeper4","deeper4","deeper4","course1","pressure2"]:
+		app.dispatch(key)
+	await save_frame("drill_steps")
+	app.dispatch("rehearse")
+	await save_frame("drill_board")
+	app.dispatch("start")
+	for i in range(230):
+		app._process(1.0/30)
+	await save_frame("drill_play")
+	app.dispatch("pause")
+	await save_frame("drill_pause")
+	app.dispatch("drill_menu")
+	app.dispatch("course2")
+	app.dispatch("pressure1")
+	app.dispatch("ranks4")
+	await save_frame("drill_dragon")
+	app.dispatch("rehearse")
+	app.dispatch("start")
+	for i in range(2160):
+		app._process(1.0/30)
+		if app.game.cast_lane>=0:
+			await save_frame("drill_breath")
+			break
+	await drill_end()
+	await save_frame("drill_first")
+	app.dispatch("report")
+	await save_frame("drill_report")
+	app.dispatch("back")
+	app.dispatch("drill_menu")
+	app.dispatch("ranks3")
+	app.dispatch("rehearse")
+	app.dispatch("start")
+	var swiped:=false
+	for i in range(2160):
+		app._process(1.0/30)
+		if app.modal=="outcome":
+			break
+		var lane:int=app.game.cast_lane
+		if lane>=0:
+			if not app.folded:
+				app.dispatch("fold")
+				await process_frame
+				await process_frame
+			await pull(lane)
+			if not app.merge_tray.choices.is_empty():
+				var p:Vector2=app.merge_tray.rect(0,app.board_y).get_center()
+				app.pointer_action(p,6,0)
+				await process_frame
+				await process_frame
+				if not swiped:
+					await save_frame("drill_counter")
+					swiped=true
+				app.pointer_action(p,6,-1)
+			else:
+				app.pointer_action(app.pin,6,-1)
+	if app.modal!="outcome" or app.training.previous.is_empty() or not swiped:
+		push_error("Missing drill comparison")
+	await save_frame("drill_result")
+	app.dispatch("drill_menu")
+	app.dispatch("course3")
+	app.dispatch("ranks1")
+	app.dispatch("pressure3")
+	await save_frame("drill_sand")
+	app.dispatch("rehearse")
+	app.dispatch("start")
+	for i in range(105):
+		app._process(1.0/30)
+	await save_frame("drill_rift")
+	await drill_end()
+	await save_frame("drill_lost")
+
+func drill_end():
+	for i in range(2160):
+		if app.modal=="outcome":
+			return
+		app._process(1.0/30)
+	push_error("Drill never ended")
 
 func pull(lane:int):
 	var p:=Vector2(app.lane_x(lane),app.board_y+40)
