@@ -5,6 +5,7 @@ var roster := []
 var editing := 0
 var drafts := []
 var deploy_drafts:=[]
+var size_drafts:=[]
 var picked := -1
 var viewed := -1
 
@@ -12,6 +13,7 @@ func edit_teams():
 	editing=profile.p.party
 	drafts.clear()
 	deploy_drafts.clear()
+	size_drafts=profile.p.compact_start.duplicate()
 	for idx in range(Growth.PARTIES.size()):
 		deploy_drafts.append(Game.Deployment.extract(profile.p.deployments,idx))
 	for key in Growth.PARTIES:
@@ -23,9 +25,11 @@ func switch_party(idx: int):
 	editing=idx
 	load_roster(drafts[editing])
 
-func save_teams(active_slots:=[]) -> bool:
+func save_teams(active_slots:=[],slim:=false) -> bool:
 	drafts[editing]=roster.slice(0,6)
-	var changes := {"party":editing,"deployments":[]}
+	var changes := {"party":editing,"deployments":[],"compact_start":size_drafts.duplicate()}
+	if not active_slots.is_empty():
+		changes.compact_start[editing]=int(slim)
 	for slot in range(Growth.PARTIES.size()):
 		changes[Growth.PARTIES[slot]]=drafts[slot]
 		changes.deployments.append_array(active_slots if slot==editing and not active_slots.is_empty() else deploy_drafts[slot])
@@ -117,10 +121,11 @@ func formation_menu(cy: float, leader: int):
 		label("三星  "+C.ELITE[viewed],427,y+971,21,GOLD,420)
 	else:
 		label("每组六次召唤，六位守卫各出现一次",360,y+896,26,CREAM,540)
-		label("点布阵调整首发位置，星标为出战队伍",360,y+954,24,TEAL,550)
+		var shape:=Game.Deployment.opening(deploy_drafts[editing],size_drafts[editing]==1)
+		label(("精简开局" if size_drafts[editing]==1 else "双排开局")+"  %d 位    ·    点布阵调整"%shape.cells.size(),360,y+954,24,TEAL,550)
 	button("back",Rect2(47,y+1040,116,87),"取消","dark",25)
 	button("default_roster",Rect2(171,y+1040,142,87),"重置本队","blue",23)
-	var changed:bool=not Game.Deployment.equivalent(deploy_drafts[editing],Game.Deployment.DEFAULT)
+	var changed:bool=size_drafts[editing]==1 or not Game.Deployment.equivalent(deploy_drafts[editing],Game.Deployment.DEFAULT)
 	button("enter_layout",Rect2(321,y+1040,140,87),"布阵","mint",27)
 	if changed:
 		mark(Vector2(442,y+1056),9,GOLD)

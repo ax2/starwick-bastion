@@ -34,7 +34,7 @@ static func blank() -> Dictionary:
 	for _team in PARTIES:
 		layouts.append_array(Deployment.DEFAULT)
 	return {"leaders":[1,1,1],"units":[1,1,1,1,1,1,1,1,1],"party":0,"marks":Marks.blank(),
-		"deployments":layouts,
+		"deployments":layouts,"compact_start":[0,0,0],
 		"lineup":DEFAULTS[0].duplicate(),"lineup_b":DEFAULTS[1].duplicate(),"lineup_c":DEFAULTS[2].duplicate(),"research":[0,0,0],"gear":[1,0,0,0,0,0],"slots":[1,0],"talent":0,
 		"constellations":[0,0,0,0,0,0,0,0,0]}
 
@@ -42,6 +42,8 @@ static func party(data: Dictionary) -> Array:
 	return data[PARTIES[data.party]]
 
 static func slot_limit(key: String) -> int:
+	if key=="compact_start":
+		return 1
 	if key=="deployments":
 		return Deployment.Wall.BASE-1
 	if key in PARTIES:

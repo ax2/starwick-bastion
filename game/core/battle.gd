@@ -38,7 +38,7 @@ const Ambush=preload("res://core/ambush.gd")
 var ambush:=Ambush.new()
 const Deployment=preload("res://core/deployment.gd")
 const Rampart=preload("res://core/rampart.gd")
-var ramp:=Rampart.new()
+var ramp:Rampart
 var board: Array = []
 var foes: Array = []
 var bag: Array = []
@@ -73,7 +73,7 @@ var boss_type := -1
 var cluster_lane := 0
 var record_fx := true
 
-func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT_LINEUP, seats := Deployment.DEFAULT) -> void:
+func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT_LINEUP, seats := Deployment.DEFAULT, compact := false) -> void:
 	lineup = picks.duplicate() if C.valid_lineup(picks) else C.DEFAULT_LINEUP.duplicate()
 	tactics = Tactics.new(seed_value,hero)
 	if hero==0:
@@ -86,10 +86,12 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT
 	if mission in [9,14,19]:
 		cast_limit = 3.0
 	rng.seed = seed_value
-	board.resize(Rampart.BASE)
 	var placement:Array=seats if Deployment.valid(seats) else Deployment.DEFAULT
+	ramp=Deployment.opening(placement,compact)
+	board.resize(ramp.cells.size())
 	for i in range(placement.size()):
-		board[placement[i]]=new_unit(lineup[Deployment.MEMBERS[i]])
+		var id:=ramp.cells.find(Rampart.START[placement[i]])
+		board[id]=new_unit(lineup[Deployment.MEMBERS[i]])
 	refill()
 
 func inscribed(id: int) -> float:

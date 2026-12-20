@@ -54,7 +54,8 @@ func create_run(seed_value: int,place: int,step: int,selected_hero: int,automati
 	var cells:Array=Game.Deployment.DEFAULT
 	if trial!=Trials.Kind.DAILY:
 		cells=Game.Deployment.extract(profile.p.deployments,profile.p.party)
-	var run := Game.new(seed_value,place,selected_hero,step,picks,cells)
+	var slim:bool=trial!=Trials.Kind.DAILY and profile.p.compact_start[profile.p.party]==1
+	var run := Game.new(seed_value,place,selected_hero,step,picks,cells,slim)
 	Trials.setup(run,trial,day,expedition_depth)
 	if trial!=Trials.Kind.DAILY:
 		Growth.prepare(run,profile.p)

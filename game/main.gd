@@ -676,6 +676,7 @@ func dispatch(key: String):
 		"default_roster":
 			load_roster(Growth.DEFAULTS[editing])
 			deploy_drafts[editing]=Game.Deployment.DEFAULT.duplicate()
+			size_drafts[editing]=0
 		"enter_layout":
 			if modal=="formation":
 				start_layout()
@@ -683,9 +684,10 @@ func dispatch(key: String):
 		"keep_layout":
 			if modal=="deployment":
 				deploy_drafts[editing]=layout.cells.duplicate()
+				size_drafts[editing]=int(layout.compact)
 				modal="formation"
 		"save_roster","apply_layout":
-			if save_teams(layout.cells if modal=="deployment" else []):
+			if save_teams(layout.cells if modal=="deployment" else [],layout.compact):
 				modal="formation"
 				go_back()
 				notify_player("已保存编队    ·    "+["一队","二队","三队"][editing]+"出战",h*.2)

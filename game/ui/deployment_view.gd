@@ -5,7 +5,7 @@ var layout_drag:=-1
 var layout_drop:=-1
 
 func start_layout():
-	layout.begin(deploy_drafts[editing])
+	layout.begin(deploy_drafts[editing],size_drafts[editing]==1)
 
 func layout_cell_id(key:String) -> int:
 	if key.begins_with("station"):
@@ -28,6 +28,9 @@ func layout_action(key:String):
 		var k:=int(key.right(1))
 		if layout.replace(Plan.EXAMPLES[k]):
 			audio.play("deploy")
+	elif key in ["slim_start","wide_start"]:
+		if layout.revise(layout.cells,key=="slim_start"):
+			audio.play("deploy")
 	elif key=="flip":
 		layout.replace(Plan.flip(layout.cells))
 	elif key=="undo":
@@ -37,19 +40,35 @@ func station_position(i:int,y:float) -> Vector2:
 	var cell:Vector2i=Game.Rampart.START[i]
 	return Vector2(105+cell.x*102,y+385+cell.y*120)
 
-func lane_caption(lane:int,count:int,x:float,y:float):
+func lane_caption(lane:int,count:int,capacity:int,x:float,y:float):
 	var tint:=GOLD if count else RED
 	panel(Rect2(x-88,y-25,176,50),Color("091a34eb"),tint,15,2)
-	label("%s  %d 人"%[LANE_NAMES[lane],count],x,y,25,tint,162)
+	label("%s  %d / %d"%[LANE_NAMES[lane],count,capacity],x,y,24,tint,162)
 
-func layout_overview(slots:Array,y:float,focus:int):
+# The editor keeps fixed drop targets while the inset shows battle elevations.
+func lane_inset(lane:int,slots:Array,shape:Game.Rampart,x:float,y:float):
+	panel(Rect2(x-72,y-24,144,52),Color("09172cdb"),Color("577ca5"),12,1)
+	for col in range(2*lane,2*lane+2):
+		for row in range(shape.heights[col]):
+			var seat:=Game.Rampart.START.find(Vector2i(col,row))
+			var filled:=seat in slots
+			var top:float=y+4-21*(shape.lane_rows[lane]-1-row)
+			var cell:=Rect2(x-58+61*(col%2),top,55,16)
+			var edge:=GOLD if filled else Color("627fa5")
+			panel(cell,Color("ffbf51") if filled else Color("142744"),edge,5,2)
+
+func layout_overview(slots:Array,y:float,focus:int,shape:Game.Rampart):
 	var n:=layout.counts(slots)
 	# Ghost markers use the pending layout. A cancelled drag never writes it.
 	for lane in range(3):
 		var x:=156+204*lane
 		if lane>0:
 			draw_dashed_line(Vector2(x-102,y+185),Vector2(x-102,y+566),Color("d4e4fe91"),2,10)
-		lane_caption(lane,n[lane],x,y+231)
+		var size:int=shape.heights[2*lane]+shape.heights[2*lane+1]
+		lane_caption(lane,n[lane],size,x,y+223)
+		if layout.compact:
+			lane_inset(lane,slots,shape,x,y+278)
+			continue
 		for j in range(2):
 			var v:=y+273+j*19+sin(t*4)*3
 			var ink:=RED if n[lane]==0 else CREAM
@@ -60,7 +79,7 @@ func layout_overview(slots:Array,y:float,focus:int):
 		if roster[Plan.MEMBERS[i]]!=7:
 			continue
 		for j in range(slots.size()):
-			if roster[Plan.MEMBERS[j]]==7 or not layout.wall.adjacent(slots[i],slots[j]):
+			if roster[Plan.MEMBERS[j]]==7 or not Plan.linked(shape,slots[i],slots[j]):
 				continue
 			var a:=station_position(slots[i],y)
 			var b:=station_position(slots[j],y)
@@ -80,13 +99,18 @@ func layout_overview(slots:Array,y:float,focus:int):
 		if spot:
 			panel(r.grow(-3),Color(edge,.16),edge,17,3)
 		if member<0:
+			if Game.Rampart.START[id] not in shape.cells:
+				var ghost:=TEAL if focus>=0 else Color("7292b8")
+				panel(Rect2(p-Vector2(42,35),Vector2(84,70)),Color("0e203eaf"),Color(ghost,.48),19)
+				label("+" if focus<0 else "移入",p.x,p.y,26 if focus<0 else 21,ghost,75)
+				continue
 			foothold(p,TEAL if focus>=0 else Color("87a5d1"),true,focus>=0)
 			continue
 		var kind:int=roster[Plan.MEMBERS[member]]
 		var tint:=Color(C.GUARDS[kind].color)
 		var linked:=false
 		for k in range(slots.size()):
-			if roster[Plan.MEMBERS[k]]==7 and kind!=7 and layout.wall.adjacent(slots[k],id):
+			if roster[Plan.MEMBERS[k]]==7 and kind!=7 and Plan.linked(shape,slots[k],id):
 				linked=true
 		glow(p,73,Color(tint,.58))
 		foothold(p,edge if spot else (TEAL if linked else tint),false,spot)
@@ -111,6 +135,8 @@ func layout_feedback(slots:Array,y:float,focus:int):
 	if 7 in roster.slice(0,3):
 		detail="前排 %d 人    ·    潮歌可加速 %d 人"%[frontline,layout.neighbors(slots,roster)]
 		tip="将潮歌与队友放在相邻位置" if layout.neighbors(slots,roster)==0 else "青色连线标记受到加速的队友"
+		if layout.compact and frontline<4:
+			tip="加速按实际墙高判定，见上方阵位图"
 	if n.has(0):
 		var empty:=PackedStringArray()
 		for i in range(n.size()):
@@ -142,9 +168,16 @@ func layout_feedback(slots:Array,y:float,focus:int):
 func layout_menu(cy:float,region:int):
 	var y:=cy-548
 	panel(Rect2(21,y,678,1096),NIGHT,GOLD,33,3)
-	label(["一队","二队","三队"][editing]+"   ·   首发布阵",360,y+62,40,GOLD,586)
+	var active:=layout_drag if layout_drag>=0 else layout.selected
+	var slots:=layout.arrange(layout_drag,layout_drop) if layout_drag>=0 else layout.cells
+	var shape:=Plan.opening(slots,layout.compact)
+	var title:String=["一队","二队","三队"][editing]+"布阵    ·    %d 位"%shape.cells.size()
+	label(title,207,y+60,34,GOLD,333)
+	button("slim_start",Rect2(389,y+23,130,75),"精简","mint" if layout.compact else "dark",26)
+	button("wide_start",Rect2(527,y+23,135,75),"双排","mint" if not layout.compact else "dark",26)
 	if layout_drag<0:
-		label("拖动或依次点选两个位置    ·    开战前可自由调位",360,y+124,23,BLUE,601)
+		var info:="精简只保留有人驻守的后排，拖入即可启用" if layout.compact else "拖动或点选调位    ·    点精简收起空后排"
+		label(info,360,y+129,23,BLUE,601)
 	else:
 		var unit:int=roster[Plan.MEMBERS[layout.cells.find(layout_drag)]]
 		var feedback:="松开取消"
@@ -162,9 +195,7 @@ func layout_menu(cy:float,region:int):
 	draw_texture_rect(gallery.sheet("rampart"),Rect2(51,y+306,618,278),false)
 	draw_rect(Rect2(51,y+317,618,267),Color("0a174440"))
 	draw_rect(Rect2(51,y+170,618,414),Color("b89556"),false,3)
-	var active:=layout_drag if layout_drag>=0 else layout.selected
-	var slots:=layout.arrange(layout_drag,layout_drop) if layout_drag>=0 else layout.cells
-	layout_overview(slots,y,active)
+	layout_overview(slots,y,active,shape)
 	layout_feedback(slots,y,active)
 	for i in range(4):
 		var lit:bool=Plan.equivalent(slots,Plan.EXAMPLES[i])

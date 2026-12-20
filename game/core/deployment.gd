@@ -11,6 +11,22 @@ var cells:=DEFAULT.duplicate()
 var past:=[]
 var selected:=-1
 var wall:=Wall.new()
+var compact:=false
+
+# Keep saved coordinates within START. The actual array indices are assigned
+# only after optional empty cells have been removed.
+static func opening(slots:Array,slim:bool) -> Wall:
+	var mask:=0
+	if slim:
+		mask=(1<<Wall.WIDTH)-1
+		for seat in slots:
+			var cell:Vector2i=Wall.START[seat]
+			if cell.y>0:
+				mask&=~(1<<cell.x)
+	return Wall.new(mask)
+
+static func linked(shape:Wall,a:int,b:int) -> bool:
+	return shape.adjacent(shape.cells.find(Wall.START[a]),shape.cells.find(Wall.START[b]))
 
 static func valid(slots:Variant) -> bool:
 	if not slots is Array or slots.size()!=MEMBERS.size():
@@ -32,8 +48,9 @@ static func flip(slots:Array) -> Array:
 		next.append(Wall.START.find(Vector2i(Wall.WIDTH-1-p.x,p.y)))
 	return next
 
-func begin(slots:Array):
+func begin(slots:Array,slim:=false):
 	cells=slots.duplicate()
+	compact=slim
 	past.clear()
 	selected=-1
 
@@ -43,10 +60,14 @@ static func equivalent(a:Array,b:Array) -> bool:
 	return a==b or (a[1]==b[1] and a[2]==b[2] and a[0]==b[3] and a[3]==b[0])
 
 func replace(next:Array) -> bool:
+	return revise(next,compact)
+
+func revise(next:Array,slim:bool) -> bool:
 	selected=-1
-	if not valid(next) or equivalent(next,cells):
+	if not valid(next) or (compact==slim and equivalent(next,cells)):
 		return false
-	past.append(cells)
+	past.append([cells,compact])
+	compact=slim
 	if past.size()>32:
 		past.pop_front()
 	cells=next.duplicate()
@@ -54,7 +75,9 @@ func replace(next:Array) -> bool:
 
 func undo():
 	if not past.is_empty():
-		cells=past.pop_back()
+		var previous:Array=past.pop_back()
+		cells=previous[0]
+		compact=previous[1]
 	selected=-1
 
 func arrange(src:int,dst:int) -> Array:
@@ -76,12 +99,13 @@ func tap(index:int) -> bool:
 	return replace(arrange(selected,index))
 
 func neighbors(slots:Array,roster:Array) -> int:
+	var shape:=opening(slots,compact) if compact else wall
 	var supported:={}
 	for i in range(MEMBERS.size()):
 		if roster[MEMBERS[i]]!=7:
 			continue
 		for j in range(MEMBERS.size()):
-			if roster[MEMBERS[j]]!=7 and wall.adjacent(slots[i],slots[j]):
+			if roster[MEMBERS[j]]!=7 and linked(shape,slots[i],slots[j]):
 				supported[slots[j]]=true
 	return supported.size()
 
