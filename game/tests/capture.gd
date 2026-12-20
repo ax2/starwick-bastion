@@ -234,6 +234,12 @@ func rampart_case():
 	await save_frame("build_menu")
 	app.dispatch("build_cell")
 	await save_frame("built")
+	app.dispatch("rampart")
+	app.dispatch("reclaim4")
+	await save_frame("return_slot")
+	app.dispatch("grow_col1")
+	await save_frame("move_slot")
+	app.dispatch("back")
 	app.dispatch("summon")
 	app._process(.14)
 	await save_frame("extra_guard")
@@ -246,10 +252,23 @@ func rampart_case():
 	app.dispatch("rampart")
 	await save_frame("build_again")
 	app.dispatch("back")
+	await save_frame("staircase")
 	# A controlled account with crystals to verify every zone at maximum height.
 	var b=app.game
 	b.mana=1200
-	for col in [1,2,4,0,5,3,0,1,2,3,5]:
+	for col in [4,2,1,0,5,3,0,1,2,3,5]:
+		if b.board.size()==15:
+			b.board[13]=b.new_unit(7,2)
+			b.board[10]=b.new_unit(8,1)
+			b.board[14]=b.new_unit(6,3)
+			app.selected=13
+			await save_frame("step_support")
+			app.selected=-1
+			b.cast_lane=0
+			b.cast_left=2.5
+			await save_frame("short_warning")
+			b.cast_lane=-1
+			b.cast_left=0
 		b.expand(col)
 		if b.board.size()==15:
 			await save_frame("uneven")

@@ -9,6 +9,23 @@ const FILES={
 	"rift":"rift","item":"relics","portrait":"portraits","elite":"ascended",
 	"sea":"voyage","sky":"citadel","dawn":"dawn","rampart":"rampart"
 }
+# Each job owns its result until joined. The main thread alone updates
+# 'jobs' and 'loaded', including when a quick tap needs an atlas right now.
+class AtlasRead:
+	var source:String
+	var texture:Texture2D
+	var task:int
+	func fetch():
+		texture=ResourceLoader.load(source,"Texture2D")
+	func start(file:String):
+		source=file
+		task=WorkerThreadPool.add_task(fetch)
+	func done()->bool:
+		return WorkerThreadPool.is_task_completed(task)
+	func take()->Texture2D:
+		WorkerThreadPool.wait_for_task_completion(task)
+		return texture
+
 var loaded:={}
 var jobs:={}
 var queue:=[]
@@ -19,15 +36,15 @@ func path(key: String) -> String:
 func request(key: String):
 	if key in loaded or key in jobs:
 		return
-	var file:=path(key)
-	if ResourceLoader.load_threaded_request(file,"Texture2D")==OK:
-		jobs[key]=file
+	var job:=AtlasRead.new()
+	job.start(path(key))
+	jobs[key]=job
 
 func sheet(key: String) -> Texture2D:
 	if key not in loaded:
 		# A tap before the background job completes must still paint the full UI.
 		if key in jobs:
-			loaded[key]=ResourceLoader.load_threaded_get(jobs[key])
+			loaded[key]=jobs[key].take()
 			jobs.erase(key)
 		if loaded.get(key)==null:
 			loaded[key]=load(path(key))
@@ -50,7 +67,7 @@ func prepare_arena(region: int, team: Array):
 
 func pump():
 	for key in jobs.keys():
-		if ResourceLoader.load_threaded_get_status(jobs[key])!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if jobs[key].done():
 			sheet(key)
 	# Queue only one next-screen atlas at a time to leave room for UI draws.
 	while jobs.is_empty() and not queue.is_empty():

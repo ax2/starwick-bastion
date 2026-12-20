@@ -3,7 +3,7 @@ extends "res://ui/rampart_view.gd"
 func track(lane: int,progress: float) -> Vector2:
 	# Boss telegraphs use the strip directly under the HUD.
 	var entry := 268.0 if game!=null and game.boss_wave() else 155.0
-	return Vector2(lane_x(lane),entry+(board_y-22-entry)*progress/1000.0)
+	return Vector2(lane_x(lane),entry+(lane_y(lane)-22-entry)*progress/1000.0)
 
 func process_effects(delta: float):
 	intro = maxf(0,intro-delta)
@@ -154,7 +154,7 @@ func effects():
 				var p := rowpos(e.slot)
 				var start:=p
 				p.x=lane_x(game.ramp.lane(e.slot))
-				draw_line(start,Vector2(p.x,board_y-12),Color(c,1-a),7,true)
+				draw_line(start,Vector2(p.x,lane_y(game.ramp.lane(e.slot))-12),Color(c,1-a),7,true)
 				var col := Rect2(p.x-92,114,184,p.y-114)
 				draw_rect(col,Color(c,(1-a)*.28))
 				for s in [-1,1]:
@@ -415,13 +415,14 @@ func hazard():
 		return
 	var lane: int = game.cast_lane
 	var x := track(lane,0).x
+	var stop:=lane_y(lane)
 	var pulse := .18+.10*sin(t*12)
-	draw_rect(Rect2(x-88,116,176,board_y-116),Color(1,.17,.14,pulse))
+	draw_rect(Rect2(x-103,116,206,stop-116),Color(1,.17,.14,pulse))
 	for s in [-1,1]:
-		var xx: float = x+88*s
-		draw_line(Vector2(xx,120),Vector2(xx,board_y-20),RED,4,true)
+		var xx: float = x+103*s
+		draw_line(Vector2(xx,120),Vector2(xx,stop-10),RED,4,true)
 	for j in range(6):
-		var p := Vector2(x,152+fposmod(t*175+j*126,board_y-205))
+		var p := Vector2(x,152+fposmod(t*175+j*126,stop-205))
 		draw_polyline(PackedVector2Array([p-Vector2(36,18),p,p+Vector2(36,-18)]),Color(1,.7,.35,pulse*2),6,true)
 
 func warning_bar():
@@ -460,12 +461,14 @@ func onboarding():
 		mark(Vector2(663,h-98+6*sin(t*4)),16,GOLD)
 
 func draw_field():
-	var road := Rect2(0,0,720,board_y+16)
+	var road := Rect2(0,0,720,road_height()+16)
 	draw_texture_rect(gallery.sheet(Gallery.ARENAS[game.region]),road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
 	motes()
 	hazard()
-	for x in [249,471]:
-		draw_dashed_line(Vector2(x,120),Vector2(x,board_y-35),Color("e6f5ff45"),2,13)
+	for lane in range(2):
+		var x:=249+222*lane
+		var edge:=minf(lane_y(lane),lane_y(lane+1))
+		draw_dashed_line(Vector2(x,120),Vector2(x,edge-26),Color("e6f5ff45"),2,13)
 	var front := [0.0,0.0,0.0]
 	for f in game.foes:
 		monster(f)

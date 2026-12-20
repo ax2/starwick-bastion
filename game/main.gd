@@ -698,16 +698,26 @@ func dispatch(key: String):
 		"rampart":
 			if mode=="battle" and modal=="" and game.can_play():
 				selected=-1
+				tip_time=0
+				reclaim_col=-1
 				build_col=next_column()
 				open_info("rampart")
 		"build_cell":
-			if modal=="rampart" and game.expand(build_col):
-				folded=false
-				go_back()
-				audio.play("deploy")
-				var n:int=game.board.size()-1
-				fx.append({"type":"summon","slot":n,"kind":game.bag[0],"age":0.0,"life":.55})
-				notify_player("%s新增阵位   ·   下一次召唤优先填入"%LANE_NAMES[game.ramp.lane(n)],board_y-69)
+			if modal=="rampart" and reclaim_col<0 and game.expand(build_col):
+				confirm_wall_change(build_name(build_col)+"已扩建")
+		"skip_move":
+			if modal=="rampart" and reclaim_col>=0:
+				build_col=-1
+		"remodel_cell":
+			if modal=="rampart" and reclaim_col>=0:
+				var old_slot:int=game.ramp.end_slot(reclaim_col)
+				var credit:int=game.ramp.rebate()
+				if game.remodel(reclaim_col,build_col):
+					Game.Rampart.reindex_effects(fx,old_slot)
+					if build_col==-1:
+						confirm_wall_change("撤回阵位    晶石 +%d"%credit)
+					else:
+						confirm_wall_change("阵位已移至"+build_name(build_col))
 		"summon":
 			if not game.board.has(null) and next_column()>=0:
 				dispatch("rampart")
@@ -721,7 +731,17 @@ func dispatch(key: String):
 		_:
 			if modal=="rampart" and key.begins_with("grow_col"):
 				var col:=int(key.right(1))
+				if game.ramp.can_add(col) and col!=reclaim_col:
+					build_col=col
+			elif modal=="rampart" and key.begins_with("reclaim"):
+				var col:=int(key.right(1))
+				if game.can_reclaim(col):
+					reclaim_col=col if reclaim_col!=col else -1
+					build_col=-1 if reclaim_col>=0 else next_column()
+			elif mode=="battle" and modal=="" and key.begins_with("extend"):
+				var col:=int(key.right(1))
 				if game.ramp.can_add(col):
+					dispatch("rampart")
 					build_col=col
 			elif modal=="help":
 				learn_action(key)
@@ -785,6 +805,17 @@ func recycle():
 		audio.play("deploy")
 	else:
 		notify_player("至少保留一名守卫",board_y-90)
+
+func confirm_wall_change(message:String):
+	folded=false
+	selected=-1
+	go_back()
+	audio.play("deploy")
+	if build_col>=0:
+		fx.append({"type":"summon","slot":game.board.size()-1,"kind":game.bag[0],"age":0.0,"life":.55})
+	notify_player("%s    ·    容量 %d"%[message,game.board.size()],board_y-69)
+	tip_time=1.4
+	reclaim_col=-1
 
 func try_summon(idx: int):
 	if game.summon(idx):
@@ -882,7 +913,8 @@ func pointer_action(p: Vector2,id: int,action: int):
 		var dst := slot_at(p)
 		if dst<0:
 			selected = -1
-			if not moved and p.distance_to(pin)<35 and p.y>106 and p.y<board_y and game.state=="live":
+			var lane:=clampi(floori((p.x-27)/222),0,2)
+			if key=="" and not moved and p.distance_to(pin)<35 and p.y>106 and p.y<lane_y(lane) and game.state=="live":
 				if game.focus(target_at(p)):
 					audio.play("select")
 		elif moved:

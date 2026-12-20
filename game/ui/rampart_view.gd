@@ -20,6 +20,7 @@ const COMMAND_HEIGHT:=146.0
 const LANE_NAMES:=["左路","中路","右路"]
 var folded:=false
 var build_col:=-1
+var reclaim_col:=-1
 
 var pitch:float:
 	get:
@@ -36,6 +37,16 @@ var wall_height:float:
 var board_y:float:
 	get: return h-COMMAND_HEIGHT-wall_height
 
+func lane_y(lane:int) -> float:
+	if folded or game==null:
+		return board_y
+	return h-COMMAND_HEIGHT-19.0-game.ramp.lane_rows[lane]*pitch
+
+func road_height() -> float:
+	if folded:
+		return board_y
+	return h-COMMAND_HEIGHT-19.0-2*pitch
+
 func lane_x(lane: int) -> float:
 	return 138+222*lane
 
@@ -46,7 +57,7 @@ func rowpos(i: int) -> Vector2:
 	var cell:Vector2i=game.ramp.cells[i]
 	if folded:
 		return Vector2(lane_x(cell.x>>1),board_y+38)
-	return Vector2(col_x(cell.x),board_y+17+pitch*(cell.y+.5))
+	return Vector2(col_x(cell.x),lane_y(cell.x>>1)+17+pitch*(cell.y+.5))
 
 func tile(i: int) -> Rect2:
 	return Rect2(rowpos(i)-Vector2(54,pitch*.5),Vector2(108,pitch))
@@ -106,27 +117,66 @@ func foothold(p:Vector2,edge:Color,empty:bool,highlight:bool):
 		draw_line(center-Vector2(10,0),center+Vector2(10,0),glyph,3.2,true)
 		draw_line(center-Vector2(0,10),center+Vector2(0,10),glyph,3.2,true)
 
+func lane_masonry(lane:int):
+	var y:=lane_y(lane)
+	var base:=h-COMMAND_HEIGHT
+	var texture=gallery.sheet("rampart")
+	var left:float=[0,249,471][lane]
+	var right:float=[249,471,720][lane]
+	var src:=Rect2(left*texture.get_width()/720,0,(right-left)*texture.get_width()/720,texture.get_height())
+	draw_texture_rect_region(texture,Rect2(left,y-8,right-left,base-y+8),src)
+	var x:=lane_x(lane)
+	var danger:bool=game.cast_lane==lane
+	var line_color:=RED if danger else GOLD
+	draw_line(Vector2(x-100,y+5),Vector2(x+100,y+5),INK,7,true)
+	draw_line(Vector2(x-100,y+5),Vector2(x+100,y+5),line_color,2.5,true)
+	gem(Vector2(x,y+5),8,line_color)
+	if danger:
+		panel(Rect2(x-108,y+10,216,base-y-12),Color("ed404026"),RED,14,3)
+	if lane==0:
+		return
+	var prev:=lane_y(lane-1)
+	var top:=minf(prev,y)
+	var joint:=maxf(prev,y)
+	if joint>top:
+		draw_line(Vector2(left,top),Vector2(left,joint+13),INK,9)
+		draw_line(Vector2(left,top),Vector2(left,joint+12),Color("be9860"),4)
+		gem(Vector2(left,top+5),6,GOLD)
+	draw_line(Vector2(left,joint+12),Vector2(left,base-7),Color("8db3e060"),2)
+	gem(Vector2(left,joint+12),5,GOLD)
+	gem(Vector2(left,base-7),5,GOLD)
+
+func build_shortcuts():
+	for col in range(6):
+		var row:int=game.ramp.heights[col]
+		var lane:=col>>1
+		if row>=game.ramp.lane_rows[lane]:
+			continue
+		var p:=Vector2(col_x(col),lane_y(lane)+17+pitch*(row+.5))
+		var r:=Rect2(p-Vector2(49,pitch*.44),Vector2(98,pitch*.88))
+		var key:="extend"+str(col)
+		interactive(key,r)
+		var ink:=TEAL if game.mana>=game.ramp.price() else BLUE
+		panel(r.grow(-4),Color("173c4e9c") if pressed!=key else Color("245f76"),Color(ink,.43),13)
+		label("扩建",p.x,p.y-11,18,ink,84,3)
+		icon(1,p.x-17,p.y+12,23)
+		label(str(game.ramp.price()),p.x+10,p.y+12,20,ink,51,3)
+		if row+1<game.ramp.lane_rows[lane]:
+			var anchor:=p+Vector2(0,pitch)
+			gem(anchor,13,Color("557290ac"))
+			gem(anchor,8,INK)
+
 func battlement():
-	var y:=board_y
-	draw_texture_rect(gallery.sheet("rampart"),Rect2(0,y-8,720,wall_height+8),false)
 	if folded:
-		draw_rect(Rect2(0,y+4,720,wall_height-4),Color("07122c58"))
+		draw_texture_rect(gallery.sheet("rampart"),Rect2(0,board_y-8,720,wall_height+8),false)
+		draw_rect(Rect2(0,board_y+4,720,wall_height-4),Color("07122c58"))
 		draw_small_wall()
 		return
 	var target:=slot_at(pointer) if dragging else -1
-	var danger:int=game.cast_lane
 	for lane in range(3):
-		var x:=lane_x(lane)
-		var width:=200.0
-		var glow_color:=RED if lane==danger else Color("ffd998")
-		draw_line(Vector2(x-width*.5,y+5),Vector2(x+width*.5,y+5),INK,7,true)
-		draw_line(Vector2(x-width*.5,y+5),Vector2(x+width*.5,y+5),glow_color,2.5,true)
-		gem(Vector2(x,y+5),8,glow_color)
-		if lane>0:
-			var cut:=x-111
-			draw_line(Vector2(cut,y+18),Vector2(cut,h-COMMAND_HEIGHT-7),Color("8db3e060"),2,true)
-			gem(Vector2(cut,y+18),5,GOLD)
-			gem(Vector2(cut,h-COMMAND_HEIGHT-7),5,GOLD)
+		lane_masonry(lane)
+	build_shortcuts()
+	var singer:bool=selected>=0 and game.board[selected]!=null and game.board[selected].kind==7
 	for i in range(game.board.size()):
 		var p:=rowpos(i)
 		var u=game.board[i]
@@ -138,6 +188,10 @@ func battlement():
 			var color:=TEAL if matchable else GOLD
 			panel(tile(i).grow(-2),Color(color,.13+.04*sin(7*t)),color,18,3)
 			glow(p,59,Color(color,.32))
+		if singer and not lit and game.ramp.adjacent(selected,i):
+			var color:=TEAL if u!=null and u.kind!=7 else BLUE
+			panel(tile(i).grow(-3),Color(color,.1),color,16,2)
+			mark(p+Vector2(38,-pitch*.24),8,color)
 		if u==null or moving:
 			foothold(p,TEAL if selected>=0 else Color("537499c4"),true,selected>=0)
 			continue
@@ -167,8 +221,10 @@ func battlement():
 	for lane in range(3):
 		if game.blocked[lane]>0:
 			var x:=lane_x(lane)
-			draw_rect(Rect2(x-108,y+12,216,wall_height-14),Color("620d2773"))
-			label("封锁 %.1f"%game.blocked[lane],x,y+wall_height*.5,26,RED,182,6)
+			var y:=lane_y(lane)
+			var height:=h-COMMAND_HEIGHT-y
+			draw_rect(Rect2(x-108,y+12,216,height-14),Color("620d2773"))
+			label("封锁 %.1f"%game.blocked[lane],x,y+height*.5,26,RED,182,6)
 
 func next_column() -> int:
 	var best:=-1
@@ -177,55 +233,103 @@ func next_column() -> int:
 			best=col
 	return best
 
+func build_name(col:int) -> String:
+	return LANE_NAMES[col>>1]+("左列" if col%2==0 else "右列")
+
+func layout_cell(p:Vector2i,pos:Vector2):
+	var index:int=game.ramp.cells.find(p)
+	var rect:=Rect2(pos-Vector2(45,41),Vector2(90,82))
+	if index<0:
+		if build_col==p.x and p.y==game.ramp.heights[p.x]:
+			panel(rect,Color("624a26"),GOLD,15,3)
+			label("+1",pos.x,pos.y,29,GOLD,83,3)
+		else:
+			draw_line(pos-Vector2(20,0),pos+Vector2(20,0),Color("273c5a"),2)
+		return
+	var unit=game.board[index]
+	if unit==null and game.ramp.end_slot(p.x)==index:
+		var active:=p.x==reclaim_col
+		button("reclaim"+str(p.x),rect,"移出" if active else "移 / 退","red" if active else "blue",21)
+		return
+	panel(rect,Color("142946"),EDGE,14)
+	if unit==null:
+		label("空位",pos.x,pos.y,21,BLUE,81)
+	else:
+		sprite("elite" if unit.star>=3 else "guard",unit.kind,pos-Vector2(0,5),68)
+		label("%d 星"%unit.star,pos.x,pos.y+25,18,Color(C.RANK_COLOR[unit.star]),86,4)
+
+func preview_lane(lane:int,y:float):
+	var cx:=152+208*lane
+	var cap:int=game.ramp.lane_rows[lane]
+	var high:=build_col>=0 and (build_col>>1)==lane
+	var source:=reclaim_col>=0 and (reclaim_col>>1)==lane
+	var count:int=game.ramp.heights[lane*2]+game.ramp.heights[lane*2+1]
+	label("%s  %d / %d"%[LANE_NAMES[lane],lane_count(lane),count],cx,y+237,25,GOLD if high else (RED if source else CREAM),185)
+	if lane>0:
+		draw_line(Vector2(cx-104,y+235),Vector2(cx-104,y+735),Color("5c79a499"),2)
+	if high:
+		cap=maxi(cap,game.ramp.heights[build_col]+1)
+	for offset in range(2):
+		var col:=lane*2+offset
+		var x:=cx+(-49 if offset==0 else 49)
+		var box:=Rect2(x-45,y+272,90,83)
+		if col==reclaim_col:
+			button("skip_move",box,"退回","gold" if build_col==-1 else "dark",22)
+		elif game.ramp.can_add(col):
+			button("grow_col"+str(col),box,"+" if col!=build_col else "+1","gold" if col==build_col else "mint",30)
+		else:
+			panel(box.grow(-3),Color("142946"),EDGE,14)
+			label("已满",x,y+312,21,BLUE,83)
+		for j in range(4):
+			layout_cell(Vector2i(col,j-4+cap),Vector2(x,y+409+j*91))
+
 func rampart_menu(cy:float):
 	var y:=cy-519
 	panel(Rect2(24,y,672,1038),NIGHT,GOLD,30,3)
-	label("阵 地 扩 建",360,y+63,42,GOLD)
+	label("调 整 阵 地",360,y+58,42,GOLD)
 	var used:int=game.board.size()-game.board.count(null)
-	label("出战 %d / %d    ·    最多 %d 人    ·    本局有效"%[used,game.board.size(),Game.Rampart.LIMIT],360,y+129,25,BLUE,588)
-	icon(1,271,y+197,53)
-	label("晶石   %d"%game.mana,391,y+196,29,TEAL,240)
+	label("出战 %d / %d    ·    最多 %d 人    ·    本局有效"%[used,game.board.size(),Game.Rampart.LIMIT],360,y+116,24,BLUE,588)
+	icon(1,271,y+173,49)
+	label("晶石   %d"%game.mana,391,y+173,28,TEAL,240)
 	for lane in range(3):
-		var cx:=152+208*lane
-		var cap:int=game.ramp.heights[lane*2]+game.ramp.heights[lane*2+1]
-		var high:=build_col>=0 and (build_col>>1)==lane
-		label("%s  %d / %d"%[LANE_NAMES[lane],lane_count(lane),cap],cx,y+267,25,GOLD if high else CREAM,185)
-		if lane>0:
-			draw_line(Vector2(cx-104,y+264),Vector2(cx-104,y+730),Color("5c79a499"),2)
-	for col in range(6):
-		var x:=152+208*(col>>1)+(-49 if col%2==0 else 49)
-		for row in range(4):
-			var p:=Vector2(x,y+351+row*110)
-			var r:=Rect2(p-Vector2(45,50),Vector2(90,100))
-			var slot:int=game.ramp.cells.find(Vector2i(col,row))
-			if slot>=0:
-				var u=game.board[slot]
-				panel(r,Color("142946"),EDGE,14)
-				if u!=null:
-					sprite("elite" if u.star>=3 else "guard",u.kind,p-Vector2(0,9),75)
-					label("%d 星"%u.star,x,p.y+32,18,Color(C.RANK_COLOR[u.star]),86)
-				else:
-					label("空位",x,p.y,21,BLUE,81)
-			elif row==game.ramp.heights[col]:
-				var picked:=build_col==col
-				button("grow_col"+str(col),r,"+" if not picked else "+1","gold" if picked else "mint",31)
-			else:
-				panel(r,Color("0b1932"),Color("2b405e"),14)
-				draw_arc(p+Vector2(0,-3),10,PI,TAU,12,EDGE,4,true)
-				panel(Rect2(p-Vector2(15,4),Vector2(30,22)),EDGE,Color.TRANSPARENT,5)
-	var at_limit:=build_col<0
-	var cost:int=game.ramp.price()
-	var affordable:bool=game.mana>=cost
-	var info:="所有列都已建满" if at_limit else "%s  %s列    ·    第 %d 排新增 1 个空位"%[LANE_NAMES[build_col>>1],"左" if build_col%2==0 else "右",game.ramp.heights[build_col]+1]
+		preview_lane(lane,y)
+	var info:="所有列都已建满"
+	var detail:="合成或回收守卫后，末排空位可以撤回"
+	var action:=""
+	var key:=""
+	var style:="gold"
+	var currency:=-1
+	var ink:=BLUE
+	if reclaim_col>=0:
+		if build_col>=0:
+			info=build_name(reclaim_col)+"    →    "+build_name(build_col)
+			detail="移走空位，原阵位上的其他守卫保持不变"
+			action="免费移位"
+			key="remodel_cell"
+			style="mint"
+		else:
+			info="%s    ·    撤回一位后还可部署 %d 人"%[build_name(reclaim_col),game.board.size()-1]
+			detail="点其他列的 + 免费移位，或确认退回晶石"
+			action="撤回    +%d"%game.ramp.rebate()
+			key="remodel_cell"
+			currency=1
+	elif build_col>=0:
+		var cost:int=game.ramp.price()
+		info="%s    ·    第 %d 排新增 1 个空位"%[build_name(build_col),game.ramp.heights[build_col]+1]
+		detail="点 + 选列    ·    前排射程更远    ·    战斗已暂停"
+		if game.ramp.extra.size()>0:
+			detail="点 + 选列    ·    点「移 / 退」可调整末排空位"
+		if game.mana<cost:
+			detail="还差 %d 晶石，击退敌军或回收守卫可获得晶石"%(cost-game.mana)
+			style="off"
+			ink=RED
+		action="扩建    %d"%cost
+		key="build_cell"
+		currency=1
 	label(info,360,y+791,27,GOLD,599)
-	var detail:="点 + 选列    ·    前排射程更远    ·    战斗已暂停"
-	if at_limit:
-		detail="拖动同种同星守卫合成，或回收腾出空位"
-	elif not affordable:
-		detail="还差 %d 晶石，击退敌军或回收守卫可获得晶石"%(cost-game.mana)
-	label(detail,360,y+851,23,BLUE if affordable or at_limit else RED,597)
-	if at_limit:
+	label(detail,360,y+851,23,ink,597)
+	if action=="":
 		button("back",Rect2(86,y+901,548,91),"返回战斗","blue",29)
 	else:
 		button("back",Rect2(67,y+901,209,91),"取消","dark",28)
-		button("build_cell",Rect2(294,y+901,355,91),"扩建    %d"%cost,"gold" if affordable else "off",28,1)
+		button(key,Rect2(294,y+901,355,91),action,style,28,currency)

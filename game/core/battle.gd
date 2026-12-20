@@ -166,6 +166,28 @@ func expand(column: int) -> bool:
 	board.append(null)
 	return true
 
+func can_reclaim(col:int) -> bool:
+	var slot:=ramp.end_slot(col)
+	return can_play() and slot>=0 and board[slot]==null
+
+# Move an empty extension to another lane/column or return the last marginal
+# price. Validate both ends before touching the array, wallet or pending FX.
+func remodel(col:int,destination:=-1) -> bool:
+	if not can_reclaim(col) or destination==col:
+		return false
+	if destination!=-1 and not ramp.can_add(destination):
+		return false
+	var credit:=ramp.rebate()
+	var slot:=ramp.remove_end(col)
+	board.remove_at(slot)
+	Rampart.reindex_effects(events,slot)
+	if destination==-1:
+		mana+=credit
+	else:
+		ramp.add(destination)
+		board.append(null)
+	return true
+
 func summon(index := -1) -> bool:
 	if not can_play() or mana < price():
 		return false

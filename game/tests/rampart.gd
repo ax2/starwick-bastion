@@ -132,8 +132,64 @@ func tactics():
 		var clone=Book.restore(Book.capture(b))
 		expect(clone!=null and clone.board.size()==13 and clone.ramp.lane(12)==1,"mode "+str(mode))
 
+func reshape():
+	var b=Game.new(35)
+	b.mana=900
+	for i in [0,4,5,3,4]:
+		b.expand(i)
+	expect(b.ramp.lane_rows==[3,3,4] and b.ramp.rows==4,"independent gate heights")
+	expect(b.ramp.adjacent(10,8) and not b.ramp.adjacent(10,11),"neighbors must line up on screen")
+	expect(b.ramp.end_slot(1)==-1 and b.ramp.end_slot(4)==16,"only top extension of a column")
+	b.board[16]=b.new_unit(2,2)
+	b.board[16].cd=.43
+	b.board[16].casts=2
+	var before=Book.snapshot(b).duplicate(true)
+	for pair in [[-1,0],[6,-1],[4,-1],[1,0],[3,4],[3,3],[3,6],[3,-2]]:
+		expect(not b.remodel(pair[0],pair[1]) and Book.snapshot(b)==before,"illegal or occupied end preserved")
+	b.events=[{"type":"shot","slot":12},{"type":"inspire","slot":16,"other":12},{"type":"inspire","slot":13,"other":16},{"type":"echo","slot":16},{"type":"hit","amount":33}]
+	b.mana=0
+	expect(b.remodel(0,2) and b.mana==0 and b.board.size()==17 and b.ramp.heights==[2,2,3,3,4,3],"move without any crystals")
+	expect(b.events==[{"type":"inspire","slot":12,"other":15},{"type":"echo","slot":15},{"type":"hit","amount":33}],"effects removed or remapped")
+	expect(b.board[15]==before.board[16] and b.ramp.cells[15]==Vector2i(4,3) and b.ramp.vacancy(b.board)==16,"guard state unchanged, priority moved")
+	expect(b.remodel(2) and b.mana==28 and b.ramp.rebate()==24,"refund last marginal price")
+	expect(b.expand(2) and b.mana==0 and b.board.size()==17,"buyback costs same price")
+	b.start()
+	b.state="draft"
+	expect(not b.remodel(2),"no movement while upgrading")
+	b.state="live"
+	expect(b.remodel(2,3) and b.ramp.heights==[2,2,2,4,4,3],"relocate during play")
+	var restored=Book.restore(Book.capture(b))
+	expect(restored!=null and restored.board==b.board and restored.ramp.cells==b.ramp.cells and restored.ramp.lane_rows==b.ramp.lane_rows,"remodeled layout after checkpoint")
+	var cycles:=0
+	for code in range(729):
+		var pattern:=code
+		b=Game.new(470)
+		b.mana=999
+		for col in range(6):
+			for n in range(pattern%3):
+				b.expand(col)
+			pattern=int(pattern/3.0)
+		for i in range(b.board.size()):
+			var cell:Vector2i=b.ramp.cells[i]
+			var left:=cell.x&~1
+			expect(b.ramp.elevation(i)==maxi(b.ramp.heights[left],b.ramp.heights[left+1])-cell.y-1,"projection "+str(code))
+		# Deconstruct in a different order from the original purchases.
+		for col in [2,5,4,0,1,3]:
+			while b.can_reclaim(col):
+				var refund:int=b.ramp.rebate()
+				var balance:int=b.mana
+				var total:int=b.board.size()
+				var ok:bool=b.remodel(col)
+				expect(ok and b.mana==balance+refund and b.board.size()==total-1 and b.ramp.rows==b.ramp.heights.max(),"remove without drift")
+				if not ok:
+					break
+				cycles+=1
+		expect(b.mana==999 and b.ramp.extra==[] and b.ramp.cells==Wall.START and b.ramp.lane_rows==[2,2,2] and b.ramp.rebate()==0,"all refunds "+str(code))
+	expect(cycles==4374,"all valid removals tested")
+
 func _init():
 	all_shapes()
+	reshape()
 	data_integrity()
 	tactics()
 	print("RAMPART ",checks," checks, ",errors," failures")

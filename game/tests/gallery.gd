@@ -46,5 +46,12 @@ func verify():
 	view.pump()
 	view.finish()
 	expect(view.jobs.is_empty() and view.queue.is_empty(),"clean close mid-loading")
+	# Release the final texture references before tearing down the SceneTree.
+	# A threaded load can finish on this very frame.
+	view.trim([])
+	city=null
+	await process_frame
+	await process_frame
+	expect(view.loaded.is_empty(),"no retained textures at shutdown")
 	print("GALLERY ",checks," checks, ",failures," failures")
 	quit(int(failures>0))
