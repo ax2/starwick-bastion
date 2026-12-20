@@ -49,15 +49,30 @@ func exchange(index: int):
 		picked=-1
 		audio.play("deploy")
 
-func formation_menu(cy: float):
+func team_links_menu(cy: float, leader: int):
+	var y:=cy-555
+	var team:=roster.slice(0,6)
+	var sunmark: bool=leader==0 and profile.p.constellations[2]==2
+	var count:=C.active_links(team,leader,sunmark).size()
+	panel(Rect2(26,y,668,1110),NIGHT,GOLD,33,3)
+	label(["一队","二队","三队"][editing]+"    ·    联动预览",360,y+60,40,GOLD)
+	label("%s出战    ·    当前搭配可触发 %d 组"%[Tactics.HEROES[leader].name,count],360,y+122,25,TEAL,587)
+	links_table(y+157,94,team,leader,sunmark)
+	label("从左到右攻击同一目标    ·    联动间隔 0.55 秒",360,y+952,23,BLUE,594)
+	button("back",Rect2(80,y+997,560,82),"继续编队","blue",28)
+
+func formation_menu(cy: float, leader: int):
 	var y := cy-582
 	panel(Rect2(23,y,674,1164),NIGHT,GOLD,33,3)
-	label("编队",125,y+64,37,GOLD,131)
+	label("编队",103,y+64,34,GOLD,104)
+	var sunmark: bool=leader==0 and profile.p.constellations[2]==2
+	var count:=C.active_links(roster.slice(0,6),leader,sunmark).size()
+	button("team_links",Rect2(511,y+25,143,76),"联动 %d"%count,"mint",25)
 	for n in range(3):
 		var active := editing==n
-		button("party"+str(n),Rect2(199+154*n,y+25,144,76),["一队","二队","三队"][n],"gold" if active else "dark",26)
+		button("party"+str(n),Rect2(166+115*n,y+25,105,76),["一队","二队","三队"][n],"gold" if active else "dark",26)
 		if n==profile.p.party:
-			mark(Vector2(324+n*154,y+41),9,TEAL if not active else CREAM)
+			mark(Vector2(254+n*115,y+41),9,TEAL if not active else CREAM)
 	label("点两人交换    ·    保存全部改动并启用当前队伍",360,y+127,22,BLUE,595)
 	var captions := ["首 发    ·    左侧守卫额外出战一次","轮 换    ·    和首发一起加入召唤池","候 补    ·    本局不参与召唤"]
 	for row in range(3):
@@ -97,7 +112,7 @@ func formation_menu(cy: float):
 		label("三星  "+C.ELITE[viewed],427,y+971,21,GOLD,420)
 	else:
 		label("六名上阵守卫，每组六抽各出现一次",360,y+896,26,CREAM,540)
-		label("可预览三星形态，星标为出战队伍",360,y+954,24,TEAL,550)
+		label("点联动查看搭配，星标为出战队伍",360,y+954,24,TEAL,550)
 	button("back",Rect2(61,y+1040,155,87),"取消","dark",27)
 	button("default_roster",Rect2(227,y+1040,187,87),"恢复默认","blue",26)
 	button("save_roster",Rect2(425,y+1040,234,87),"启用"+["一队","二队","三队"][editing],"gold",28)

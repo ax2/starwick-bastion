@@ -70,7 +70,7 @@ static func valid(data: Dictionary) -> bool:
 		return false
 	if data.kind==Game.Trials.Kind.DAILY and data.lineup!=Game.C.DEFAULT_LINEUP:
 		return false
-	if not integers(data.get("mastery"),Game.C.GUARDS.size(),20,1) or not integers(data.get("reactions"),4,1_000_000_000):
+	if not integers(data.get("mastery"),Game.C.GUARDS.size(),20,1) or not integers(data.get("reactions"),Game.C.REACTIONS.size(),1_000_000_000):
 		return false
 	if not data.get("bag") is Array or data.bag.size()<1 or data.bag.size()>16 or not integers(data.bag,data.bag.size(),Game.C.GUARDS.size()-1):
 		return false
@@ -106,6 +106,9 @@ static func restore(raw: String):
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
 	if data is Dictionary and data.get("schema")==1:
+		# v0.19 and earlier tracked only the four original combinations.
+		if data.get("reactions") is Array and data.reactions.size()==4:
+			data.reactions+=Game.C.blank_reactions().slice(4)
 		if not data.has("marks"):
 			data.marks=Game.Marks.blank()
 		if not data.has("oaths"):

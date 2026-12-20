@@ -51,7 +51,26 @@ godot --path game
 
 失败后战报默认打开「失守分析」。点某一路查看造成损失最多的敌人和克制建议，重复点选恢复自动分析。突破与首领施法分开计入，城墙修复后仍能追踪此前的损失。常规结算后可以从这里调整阵容，再战时生效。旧版续战记录没有敌种明细，分析从升级后的续战波次计起。
 
-**搭配示例**　用霜铃减速后让铜锤触发碎冰，或用荆棘封锁骨医的治疗，再让烬火引发毒爆。暂停界面的图鉴可查阅所有克制和联动。
+**守卫联动**　编队右上角的「联动」显示当前草稿能触发的组合，缺少的守卫会标出来。对同一目标按下表的顺序命中即可触发，冷却 0.55 秒。露弥的霜月也能施加寒霜，希芙点亮日冕后能施加破甲。图鉴按出战阵容提示，战报按本局累计。
+
+| 组合 | 起手 → 追击 | 效果 |
+| --- | --- | --- |
+| 碎冰 | 霜铃 → 铜锤 | 消耗寒霜，提高炮击伤害 |
+| 毒爆 | 荆棘 → 烬火 | 消耗剧毒，引爆同路附近敌人 |
+| 雷缚 | 霜铃 → 苍雷 | 消耗寒霜，短暂定身 |
+| 穿甲 | 铜锤 → 青羽 | 追击破甲目标，造成暴击 |
+| 逐影 | 夜鸦 → 逐光 | 追击标记目标，生命低于 35% 时追加伤害翻倍 |
+| 蚀心 | 荆棘 → 夜鸦 | 追加毒伤，并将禁疗时间刷新至 2.5 秒 |
+| 沸歌 | 烬火 → 潮歌 | 追加灼烧伤害，回复 2 点基础英雄能量 |
+| 震潮 | 铜锤 → 潮歌 | 每个脆甲敌人仅触发一次，击退 9% 路程，首领改受重击 |
+
+潮歌同时满足两种触发条件时优先发动震潮。旧存档的四种联动计数可直接带入。
+
+<p>
+  <img src="docs/links.png" width="31%" alt="临时编队时查看联动和缺少的守卫">
+  <img src="docs/ice-combat.png" width="31%" alt="Android 模拟器实战，霜月冰峡第五波">
+  <img src="docs/ice-report.png" width="31%" alt="同一局的实际联动战报">
+</p>
 
 本地存档为 `user://progress.json`。Windows 通常位于 `%APPDATA%\StarwickBastion`。每波开始保存，意外退出可从该波起点继续。升级前可自行备份整个存档目录，避免同时运行多份客户端。商店和每日挑战以本机时间为准。
 
@@ -74,6 +93,8 @@ godot --headless --path game --script res://tests/checkpoint.gd
 godot --headless --path game --script res://tests/defense.gd
 godot --headless --path game --script res://tests/oaths.gd -- --simulate
 godot --headless --path game --script res://tests/engravings.gd
+godot --headless --path game --script res://tests/links.gd
+godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/stars.gd -- --balance --extended

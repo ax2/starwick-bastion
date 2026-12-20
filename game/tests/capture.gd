@@ -214,7 +214,73 @@ func check():
 	await defense_case()
 	await oath_case()
 	await mark_case()
+	await linked_case()
 	quit()
+
+func linked_case():
+	# Post-match profile and deterministic test board to view all four new FX.
+	app.home()
+	app.hero=1
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.dispatch("formation")
+	app.dispatch("party2")
+	await save_frame("links_editor")
+	app.dispatch("team_links")
+	await save_frame("links_team")
+	app.dispatch("back")
+	app.dispatch("pick3")
+	app.dispatch("pick6")
+	app.dispatch("team_links")
+	await save_frame("links_moon")
+	app.dispatch("back")
+	app.dispatch("back")
+	app.dispatch("formation")
+	app.dispatch("party2")
+	app.dispatch("pick3")
+	app.dispatch("pick8")
+	app.dispatch("save_roster")
+	app.dispatch("battle")
+	app.dispatch("start")
+	var b=app.game
+	b.events.clear()
+	app.fx.clear()
+	app.intro=0
+	b.rate=75
+	for i in range(6):
+		b.board[i]=b.new_unit(b.lineup[i],3)
+	for n in range(4):
+		var f=b.spawn([3,4,5,1][n],n%3,[415,524,396,861][n])
+		# Trigger from actual hits so the visual and statistics agree.
+		if n==0:
+			b.attack(5,b.board[5],f)
+			b.strike(f,6,10)
+		else:
+			var def=app.C.REACTIONS[n+4]
+			b.strike(f,def[1],10)
+			b.strike(f,def[2],10)
+	app.process_effects(0)
+	app.process_effects(.18)
+	await save_frame("links_fx")
+	app.home()
+	app.ui_seed=31
+	app.select_stage(10)
+	app.dispatch("battle")
+	app.dispatch("start")
+	for i in range(5600):
+		if i%37==0:
+			Bot.act(app.game)
+		if app.modal=="draft":
+			app.dispatch("card0")
+		app._process(1.0/30)
+		if app.modal=="outcome":
+			break
+	if app.modal!="outcome":
+		push_error("missing link simulation outcome")
+		return
+	app.dispatch("report")
+	app.dispatch("report_tab2")
+	await save_frame("links_report")
 
 func mark_case():
 	app.dispatch("pact_prev")

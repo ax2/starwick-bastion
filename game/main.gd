@@ -250,8 +250,11 @@ func draw_panel():
 	if modal=="oath":
 		oath_menu(cy)
 		return
+	if modal=="team_links":
+		team_links_menu(cy,hero)
+		return
 	if modal=="formation":
-		formation_menu(cy)
+		formation_menu(cy,hero)
 		return
 	if modal=="constellation":
 		star_menu(cy,hero)
@@ -443,17 +446,11 @@ func guide(cy: float):
 	for i in range(4):
 		button("book"+str(i),Rect2(58+153*i,y+111,145,79),["守卫","敌军","首领","联动"][i],"gold" if i==book_tab else "dark",27)
 	if book_tab==3:
-		for i in range(4):
-			var v := y+294+i*144
-			var pair = C.REACTIONS[i]
-			panel(Rect2(65,v-66,590,132),Color("1c3257"),Color("36527b"),18)
-			for j in range(2):
-				sprite("guard",pair[j+1],Vector2(121+105*j,v),81)
-			label(">",174,v,27,GOLD)
-			label(pair[0],448,v-23,30,GOLD)
-			label(pair[3],448,v+25,23,CREAM,365)
-		label("按图示顺序命中同一目标，触发联动",360,y+856,26,TEAL,588)
-		label("伤害带 ! 表示克制，带 ↓ 表示抵抗",360,y+912,23,BLUE,571)
+		var team: Array=game.lineup if mode=="battle" else Growth.party(profile.p)
+		var leader: int=game.tactics.hero if mode=="battle" else hero
+		var sunmark: bool=game.starred(Stars.SUNMARK) if mode=="battle" else (leader==0 and profile.p.constellations[2]==2)
+		links_table(y+202,86,team,leader,sunmark)
+		label("从左到右命中同一目标    ·    灰色表示缺少守卫",360,y+916,22,TEAL,588)
 		button("back",Rect2(91,y+947,538,85),"返回","blue")
 		return
 	var entries := [0,1,2,3,4,5]
@@ -631,6 +628,9 @@ func dispatch(key: String):
 				edit_teams()
 				modal="formation"
 				viewed=game.audit.suggestion(game.lineup,report_lane).guard
+		"team_links":
+			if modal=="formation":
+				modal="team_links"
 		"default_roster": load_roster(Growth.DEFAULTS[editing])
 		"save_roster":
 			if save_teams():
@@ -742,7 +742,9 @@ func go_back():
 	if modal=="market" and not quote.is_empty():
 		quote = {}
 		return
-	if modal=="marks":
+	if modal=="team_links":
+		modal="formation"
+	elif modal=="marks":
 		modal=marks_origin
 	elif modal=="credits":
 		modal = "settings"

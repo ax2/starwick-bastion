@@ -125,20 +125,45 @@ func perks_panel(y: float):
 		footer = "航线    "+"   >   ".join(route)
 	label(footer,360,y+949,23,TEAL,589)
 
+func links_table(top: float, pitch: float, team: Array, leader: int, sunmark: bool, counts:=[]):
+	var order:=C.active_links(team,leader,sunmark)
+	var ready:=order.size()
+	for i in range(C.REACTIONS.size()):
+		if not i in order:
+			order.append(i)
+	for row in range(order.size()):
+		var id:int=order[row]
+		var recipe=C.REACTIONS[id]
+		var active:=row<ready
+		var primer:=C.primer(id,team,leader,sunmark)
+		var skill:=primer==C.HERO_SOURCE
+		var finisher:bool=recipe[2] in team
+		var v:=top+pitch*(row+.5)
+		var r:=Rect2(59,v-pitch*.5+3,602,pitch-6)
+		var edge:=Color("4e8c91" if active else "324966")
+		panel(r,Color("173552" if active else "101f3a"),edge,15)
+		if skill:
+			sprite("leader",leader,Vector2(108,v),pitch*.83)
+		else:
+			sprite("guard",recipe[1],Vector2(108,v),pitch*.83,Color.WHITE if primer>=0 else Color("b6c6dc91"))
+		label(">",154,v,22,GOLD if active else BLUE)
+		sprite("guard",recipe[2],Vector2(201,v),pitch*.83,Color.WHITE if finisher else Color("b6c6dc91"))
+		var status: String="可触发"
+		if not counts.is_empty() and (active or counts[id]):
+			status="触发 %d 次"%counts[id]
+		elif skill and finisher:
+			status=Tactics.HEROES[leader].skill+"起手"
+		elif not active:
+			var need:=PackedStringArray()
+			if primer<0:
+				need.append(C.GUARDS[recipe[1]].name)
+			if not finisher:
+				need.append(C.GUARDS[recipe[2]].name)
+			status="缺 "+"、".join(need)
+		label(recipe[0],327,v-18,27,GOLD if active else BLUE,118)
+		label(status,542,v-18,21,TEAL if active else BLUE,192)
+		label(recipe[3],448,v+17,21,CREAM if active else BLUE,388)
+
 func lanes_panel(y: float):
-	for i in range(4):
-		var data = C.REACTIONS[i]
-		var v := y+329+i*113
-		panel(Rect2(59,v-53,602,105),Color("192f4f"),EDGE,18)
-		for j in range(2):
-			sprite("guard",data[j+1],Vector2(107+j*89,v),77)
-		label(">",151,v,22,GOLD)
-		label(data[0],332,v-19,28,CREAM,140)
-		label("触发 %d 次"%game.reactions[i],538,v-19,23,TEAL,177)
-		label(data[3],451,v+21,21,BLUE,391)
-	title_rule(y+756,564)
-	for lane in range(3):
-		var x := 163+198*lane
-		label(["左路","中路","右路"][lane],x,y+807,26,BLUE)
-		label("突破 %d"%game.escapes[lane],x,y+862,27,RED if game.escapes[lane] else TEAL,157)
-	label("首领施法打断  %d 次    ·    城防  %d / %d"%[game.interrupted,game.gate,game.max_gate],360,y+944,25,GOLD,570)
+	links_table(y+261,81,game.lineup,game.tactics.hero,game.starred(Game.Stars.SUNMARK),game.reactions)
+	label("突破   左 %d   中 %d   右 %d      ·      成功打断 %d 次"%[game.escapes[0],game.escapes[1],game.escapes[2],game.interrupted],360,y+949,24,GOLD,592)

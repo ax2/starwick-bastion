@@ -83,8 +83,35 @@ const REACTIONS = [
 	["碎冰",2,4,"重炮击碎寒冰，追加高额伤害"],
 	["毒爆",5,1,"引燃剧毒，波及同列敌人"],
 	["雷缚",2,3,"冰霜导电，短暂定身"],
-	["穿甲",4,0,"箭矢穿透脆甲，精准暴击"]
+	["穿甲",4,0,"箭矢穿透脆甲，精准暴击"],
+	["逐影",8,6,"枪击标记，残血时追击更强"],
+	["蚀心",5,8,"弩箭追击中毒目标，延长禁疗"],
+	["沸歌",1,7,"音波击中灼烧目标，补充能量"],
+	["震潮",4,7,"击退脆甲敌人一次，首领受重创"]
 ]
+
+# A hero's skill can supply the prerequisite, never the finishing blow.
+static func primer(id: int, team: Array, hero: int, sunmark: bool) -> int:
+	var need: int=REACTIONS[id][1]
+	if need in team:
+		return need
+	if (need==2 and hero==1) or (need==4 and hero==0 and sunmark):
+		return HERO_SOURCE
+	return -1
+
+static func active_links(team: Array, hero: int, sunmark:=false) -> Array:
+	var links:=[]
+	for i in range(REACTIONS.size()):
+		if REACTIONS[i][2] in team and primer(i,team,hero,sunmark)>=0:
+			links.append(i)
+	return links
+
+static func blank_reactions() -> Array:
+	var counts:=[]
+	counts.resize(REACTIONS.size())
+	counts.fill(0)
+	return counts
+
 const WAVES = [
 	[0,0,0,1,0,0,0,1,0],
 	[1,0,2,2,1,0,2,1,0,2,1],

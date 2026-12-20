@@ -57,7 +57,7 @@ var ordinal := 0
 var rate := 1.0
 var income_time := 0.0
 var region := 0
-var reactions := [0,0,0,0]
+var reactions := C.blank_reactions()
 var interrupted := 0
 var cast_lane := -1
 var cast_left := 0.0
@@ -225,7 +225,7 @@ func spawn(kind: int, lane: int, pos := 0.0) -> Dictionary:
 	var f := {"id":ordinal,"kind":kind,"lane":lane,"p":pos,"hp":hp,"full":hp,
 		"speed":d.speed*C.REGIONS[region].speed*contract[3],"stun":0.0,"combo":0.0,"phase":0,"flash":0.0,"chill":0.0,"burn":0.0,"fire":0.0,
 		"venom":0.0,"poison":0.0,"armor":0.0,"cast":3.0,"tick":0.5,
-		"shell":2 if kind==10 else 0,"dash":kind==11,"haste":0.0,"mark":0.0,"exposed":0.0}
+		"shell":2 if kind==10 else 0,"dash":kind==11,"haste":0.0,"mark":0.0,"exposed":0.0,"repelled":false}
 	if self.kind==Trials.Kind.DAILY and start_day%4==0:
 		f.speed *= 1.25
 	if self.kind==Trials.Kind.VOYAGE and Trials.Voyage.active(self)==4:
@@ -249,6 +249,8 @@ func damage(f: Dictionary, amount: float, kind: int,affinity:=0) -> void:
 	emit({"type":"hit","kind":kind,"lane":f.lane,"p":f.p,"amount":dealt,"id":f.id,"affinity":affinity})
 
 func strike(f: Dictionary, kind: int, power: float) -> void:
+	if f.hp<=0:
+		return
 	var value: float = power * C.GUARDS[kind].vs[f.kind]
 	if f.shell>0:
 		if kind==4:
@@ -289,6 +291,26 @@ func strike(f: Dictionary, kind: int, power: float) -> void:
 		elif kind==0 and f.armor>0:
 			value *= 1.9
 			react(f,3)
+		elif kind==6 and f.mark>0:
+			# The mark survives so defenders can still benefit from exposure.
+			value+=power*(1.10 if f.hp<f.full*.35 else .55)
+			react(f,4)
+		elif kind==8 and f.venom>0:
+			value+=power*.65+f.poison*3.0
+			f.venom=maxf(f.venom,2.5)
+			react(f,5)
+		elif kind==7 and f.armor>0 and not f.repelled:
+			# One displacement per enemy. Never move a boss out of its cast.
+			f.repelled=true
+			if C.boss(f.kind):
+				value+=power*2.0
+			else:
+				f.p=maxf(0.0,f.p-90.0)
+			react(f,7)
+		elif kind==7 and f.burn>0:
+			value+=power*.55+f.fire*3
+			tactics.add_energy(2.0)
+			react(f,6)
 	match kind:
 		1:
 			f.burn = 2.0

@@ -141,6 +141,42 @@ func resonance(pos: Vector2,id: int,a: float):
 			for d in [Vector2(.74,-.67),Vector2(-.74,-.67)]:
 				draw_line(pos-rad*d,pos+rad*d,Color("ff9854",alpha),18*alpha,true)
 				draw_line(pos-rad*d,pos+rad*d,Color("fff5ce",alpha),6*alpha,true)
+		4:
+			# A pair of gilded streaks crossing the raven's violet sigil.
+			for s in [-1,1]:
+				var dir:=Vector2(s*.36,-1).normalized()
+				var tip: Vector2=pos+dir*rad*1.17
+				draw_line(pos-dir*rad,tip,Color("9d55e4",alpha*.8),19*alpha,true)
+				draw_line(pos-dir*rad*.7,tip,Color("fff4ba",alpha),6*alpha,true)
+				ice_crystal(tip,dir,26*alpha,GOLD,alpha)
+				draw_arc(pos,rad*.62,s*PI*.5+a,s*PI*.5+a+2.35,20,Color("ef8dff",alpha),4*alpha,true)
+		5:
+			for j in range(5):
+				var d:=Vector2.UP.rotated(j*TAU/5+2.2*a)
+				var root:=pos+d*rad*.24
+				var tip:=pos+d*rad
+				var side:=d.orthogonal()*rad*.36
+				draw_colored_polygon(PackedVector2Array([root,tip,root+side]),Color("b664dd",alpha*.7))
+				draw_line(root,tip,Color("edffc4",alpha),4*alpha,true)
+				ice_crystal(tip,d,20*alpha,Color("bcf269"),alpha)
+		6:
+			for j in range(3):
+				var ring:=rad*(.48+j*.29)
+				var phase:=a*5+j*.82
+				draw_arc(pos,ring,phase,phase+PI*1.69,34,Color("70f7ed" if j%2 else "ff9458",alpha),5*alpha,true)
+				mark(pos+Vector2.RIGHT.rotated(phase)*ring,18*alpha,Color("fff3ba",alpha))
+			for i in range(pieces):
+				var dir:=Vector2.UP.rotated(i*TAU/pieces+a)
+				var point:=pos+dir*rad*.86-Vector2(0,70*a)
+				draw_circle(point,alpha*(5+i%3),Color("b9f5fc",alpha*.79))
+		7:
+			for j in range(3):
+				var center:=pos+Vector2(0,52-34*j-101*a)
+				for s in [-1,1]:
+					var tip:=center+Vector2(s*rad*.77,33)
+					draw_line(center,tip,Color("3385e9",alpha*.67),18*alpha,true)
+					draw_line(center,tip,Color("bcffed",alpha),5*alpha,true)
+					ice_crystal(tip,Vector2(s*.6,-1).normalized(),15*alpha,GOLD,alpha)
 
 func danger_bar(pos: Vector2,distance: float):
 	var pulse := .75+.25*sin(t*15)
