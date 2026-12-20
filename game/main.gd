@@ -118,6 +118,7 @@ func home():
 	cancel_pointer()
 
 func new_battle(mask:=0):
+	folded=false
 	mode = "battle"
 	modal = ""
 	selected = -1
@@ -257,6 +258,9 @@ func draw_panel():
 		label("从本波起点继续，保留阵容与赐福",360,cy+131,24,BLUE,527)
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
+		return
+	if modal=="rampart":
+		rampart_menu(cy)
 		return
 	if modal=="key_art":
 		var art:=gallery.sheet("dawn")
@@ -503,7 +507,7 @@ func guide(cy: float):
 		label(subtitle,493,v-20,23,TEAL,236)
 		label(C.ELITE[k] if evolved else d.hint,392,v+22,23,CREAM,430)
 	if book_tab==2:
-		label("预警时在红色列合成可打断施法",360,y+770,27,RED)
+		label("预警时在红色路线合成可打断施法",360,y+770,27,RED)
 		label("读条时削去 34% 最大生命也可打断",360,y+826,25,CREAM)
 	if book_tab==1:
 		if foe_page:
@@ -519,7 +523,7 @@ func guide(cy: float):
 		button("guard_page",Rect2(60,y+932,198,85),"前页 2 / 2" if guard_page else "后页 1 / 2","blue",24)
 		button("evolution",Rect2(269,y+932,202,85),"一星守卫" if show_elite else "三星进阶","mint",25)
 		button("back",Rect2(482,y+932,174,85),"返回","blue",26)
-		label("五星可全威力跨列支援",360,y+1040,21,GOLD)
+		label("五星可全威力跨路支援",360,y+1040,21,GOLD)
 	else:
 		button("back",Rect2(91,y+947,538,85),"返回","blue")
 
@@ -688,14 +692,38 @@ func dispatch(key: String):
 		"to_settings": modal = "settings"
 		"exit": get_tree().quit()
 		"speed": speed = 2 if speed==1 else 1
-		"summon": try_summon(-1)
+		"fold","open_front":
+			selected=-1
+			folded=not folded
+		"rampart":
+			if mode=="battle" and modal=="" and game.can_play():
+				selected=-1
+				build_col=next_column()
+				open_info("rampart")
+		"build_cell":
+			if modal=="rampart" and game.expand(build_col):
+				folded=false
+				go_back()
+				audio.play("deploy")
+				var n:int=game.board.size()-1
+				fx.append({"type":"summon","slot":n,"kind":game.bag[0],"age":0.0,"life":.55})
+				notify_player("%s新增阵位   ·   下一次召唤优先填入"%LANE_NAMES[game.ramp.lane(n)],board_y-69)
+		"summon":
+			if not game.board.has(null) and next_column()>=0:
+				dispatch("rampart")
+			else:
+				try_summon(-1)
 		"sell":
 			if selected>=0 and game.board[selected]!=null and game.board[selected].star>=3:
 				open_info("confirm_sell")
 			else:
 				recycle()
 		_:
-			if modal=="help":
+			if modal=="rampart" and key.begins_with("grow_col"):
+				var col:=int(key.right(1))
+				if game.ramp.can_add(col):
+					build_col=col
+			elif modal=="help":
 				learn_action(key)
 			elif modal=="marks":
 				mark_action(key)
@@ -800,7 +828,7 @@ func _notification(what):
 		sprites.clear()
 		var keep:=["item"]
 		if mode=="battle" and game!=null:
-			keep.append_array([Gallery.ARENAS[game.region],"guard","vanguard","elite","rift","sand"])
+			keep.append_array([Gallery.ARENAS[game.region],"guard","vanguard","elite","rift","sand","rampart"])
 		else:
 			keep.append_array(["sky","portrait","isle","oath"])
 		gallery.trim(keep)
@@ -880,6 +908,8 @@ func _input(ev):
 			match ev.keycode:
 				KEY_SPACE: dispatch("start" if game.state=="ready" else "pause")
 				KEY_Q: dispatch("summon")
+				KEY_R: dispatch("rampart")
+				KEY_F: dispatch("fold")
 				KEY_E:
 					if game.state=="live":
 						dispatch("skill")

@@ -112,8 +112,8 @@ func check():
 			app.dispatch("card0")
 		if i%75==0:
 			if not app.game.summon():
-				for a in range(9):
-					for b in range(9):
+				for a in range(app.game.board.size()):
+					for b in range(app.game.board.size()):
 						if app.game.pair(a,b):
 							app.game.move(a,b)
 		app._process(1.0/30)
@@ -218,7 +218,54 @@ func check():
 	await oath_case()
 	await mark_case()
 	await linked_case()
+	await rampart_case()
 	quit()
+
+func rampart_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=0
+	app.ui_seed=82
+	app.dispatch("battle")
+	await save_frame("wall12")
+	app.dispatch("rampart")
+	app.dispatch("grow_col4")
+	await save_frame("build_menu")
+	app.dispatch("build_cell")
+	await save_frame("built")
+	app.dispatch("summon")
+	app._process(.14)
+	await save_frame("extra_guard")
+	app.dispatch("start")
+	for i in range(107):
+		app._process(1.0/30)
+	app.dispatch("fold")
+	await save_frame("folded")
+	app.dispatch("open_front")
+	app.dispatch("rampart")
+	await save_frame("build_again")
+	app.dispatch("back")
+	# A controlled account with crystals to verify every zone at maximum height.
+	var b=app.game
+	b.mana=1200
+	for col in [1,2,4,0,5,3,0,1,2,3,5]:
+		b.expand(col)
+		if b.board.size()==15:
+			await save_frame("uneven")
+	for i in range(b.board.size()):
+		b.board[i]=b.new_unit(i%6,1+(i%5))
+	b.blocked[2]=3.0
+	app.selected=0
+	await save_frame("wall24")
+	app.selected=-1
+	app.dispatch("rampart")
+	await save_frame("capacity")
+	app.dispatch("back")
+	b.blocked[2]=0.0
+	app.selected=2
+	b.board[21]=b.new_unit(2,3)
+	await save_frame("wall_merge")
 
 func linked_case():
 	# Post-match profile and deterministic test board to view all four new FX.

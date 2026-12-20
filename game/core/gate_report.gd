@@ -57,7 +57,7 @@ func suggestion(picks: Array,selected:=-1) -> Dictionary:
 			foe=details.foe
 			lane=i
 	if selected<0 and spells>0 and spells>=priority:
-		return {"guard":-1,"lane":-1,"title":"优先打断首领施法","detail":"在红色预警列合成，或集火打断读条"}
+		return {"guard":-1,"lane":-1,"title":"优先打断首领施法","detail":"在红色路线合成，或集火打断读条"}
 	if foe<0:
 		var intact: String="三路防线完好" if selected<0 else LANES[lane]+"暂未受损"
 		return {"guard":-1,"lane":selected,"title":"暂无完整损失记录" if partial else intact,"detail":"保留一对同星守卫，首领施法时合成"}

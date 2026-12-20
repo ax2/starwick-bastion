@@ -1,40 +1,9 @@
-extends "res://ui/hero_effects.gd"
-const Game = preload("res://core/battle.gd")
-const Tactics = preload("res://core/tactics.gd")
-const Sounds = preload("res://ui/sound.gd")
-var audio := Sounds.new()
-var game
-var selected := -1
-var drag := -1
-var dragging := false
-var pointer := Vector2.ZERO
-var speed := 1
-var shake := 0.0
-var fx := []
-var show_damage := true
-var rumble := true
-var intro := 0.0
-var first_lesson := false
-var board_y: float:
-	get: return h-541
-
-func rowpos(i: int) -> Vector2:
-	return Vector2(168+192*(i%3),board_y+78+int(i/3.0)*111)
+extends "res://ui/rampart_view.gd"
 
 func track(lane: int,progress: float) -> Vector2:
-	# The boss wave reserves a strip for cast instructions, even if the
-	# hero triggers a phase change immediately at the spawn point.
+	# Boss telegraphs use the strip directly under the HUD.
 	var entry := 268.0 if game!=null and game.boss_wave() else 155.0
-	return Vector2(168+lane*192,entry+(board_y-22-entry)*progress/1000.0)
-
-func tile(i: int) -> Rect2:
-	return Rect2(rowpos(i)-Vector2(91,52),Vector2(182,104))
-
-func slot_at(p: Vector2) -> int:
-	for i in range(9):
-		if tile(i).grow(3).has_point(p):
-			return i
-	return -1
+	return Vector2(lane_x(lane),entry+(board_y-22-entry)*progress/1000.0)
 
 func process_effects(delta: float):
 	intro = maxf(0,intro-delta)
@@ -183,7 +152,10 @@ func effects():
 				flare(rowpos(e.slot),a,74,c)
 			"merge":
 				var p := rowpos(e.slot)
-				var col := Rect2(p.x-86,114,172,p.y-114)
+				var start:=p
+				p.x=lane_x(game.ramp.lane(e.slot))
+				draw_line(start,Vector2(p.x,board_y-12),Color(c,1-a),7,true)
+				var col := Rect2(p.x-92,114,184,p.y-114)
 				draw_rect(col,Color(c,(1-a)*.28))
 				for s in [-1,1]:
 					var offset: Vector2 = Vector2.RIGHT*s*82*a
@@ -191,7 +163,7 @@ func effects():
 				var center := p.lerp(Vector2(p.x,114),minf(1,a*1.7))
 				glow(center,154,Color(c,.9-a*.82))
 				mark(center,42*(1-a),Color.WHITE)
-				flare(p,a,134,c)
+				flare(start,a,121,c)
 				label("%d 星  合成"%e.amount,p.x,p.y-63-40*a,28,Color(GOLD,1-a*.72),170,7)
 			"shot":
 				var from := rowpos(e.slot)-Vector2(0,22)
@@ -356,65 +328,6 @@ func ground_shadow(p: Vector2,radii: Vector2,c: Color):
 	draw_circle(Vector2.ZERO,1,c)
 	draw_set_transform(Vector2.ZERO)
 
-func battlement():
-	var y := board_y
-	draw_rect(Rect2(0,y,720,h-y),NIGHT)
-	draw_line(Vector2(0,y),Vector2(720,y),Color("ffd783"),6)
-	for i in range(12):
-		panel(Rect2(i*60+2,y-11,56,28),Color("344977"),Color("7085a7"),5,2)
-	for x in [35,685]:
-		panel(Rect2(x-25,y+4,50,351),Color("17294b"),Color("3c5480"),13)
-		for j in range(3):
-			var d := Vector2(x,y+79+111*j)
-			gem(d,18,Color("536894"))
-			gem(d,14,INK)
-			mark(d,11,GOLD)
-		icon(15,x,y-5,70)
-	var target := slot_at(pointer) if dragging else -1
-	for i in range(9):
-		var r := tile(i)
-		var p := rowpos(i)
-		var u = game.board[i]
-		var active: bool = selected==i or i==target
-		var combo: bool = game.pair(selected,i)
-		var edge := GOLD if active else (TEAL if combo else EDGE)
-		if u != null and not active and not combo:
-			edge = Color(C.RANK_COLOR[u.star]).darkened(.12)
-		var base := Color("162747") if u==null else Color(C.GUARDS[u.kind].color).lerp(INK,.75)
-		panel(r,base,edge,16,4 if active or combo else 2)
-		panel(r.grow(-7),Color.TRANSPARENT,Color(edge,.35),12,1)
-		if u==null:
-			draw_circle(p,20,Color("273e65"))
-			draw_line(p+Vector2(-11,0),p+Vector2(11,0),EDGE,4)
-			draw_line(p+Vector2(0,-11),p+Vector2(0,11),EDGE,4)
-			continue
-		var color := Color(C.GUARDS[u.kind].color)
-		if active or combo:
-			glow(p,84,Color(edge,.28+.14*sin(t*5)))
-		if drag==i and dragging:
-			continue
-		var lift: float = (u.kick*45 if u.kick>0 else 0)+sin(t*3+i)*2
-		glow(p,52+u.star*5,Color(color,.55))
-		if u.star==5:
-			for j in range(8):
-				var ang := t+j*PI*.25
-				var arm := Vector2(cos(ang)*70,sin(ang)*40)
-				draw_line(p+arm*.65,p+arm,Color("ffc460aa"),5,true)
-		sprite("elite" if u.star>=3 else "guard",u.kind,p+Vector2(0,-4-lift),89+u.star*4)
-		var grade := Color(C.RANK_COLOR[u.star])
-		gem(p+Vector2(-67,-28),19,INK)
-		gem(p+Vector2(-67,-28),16,grade)
-		label(str(u.star),p.x-67,p.y-28,19,INK,26)
-		for n in range(game.marks[u.kind]):
-			gem(p+Vector2(-69,34-15*n),6,TEAL)
-		for j in range(u.star):
-			mark(p+Vector2(68,36-j*17),9,GOLD)
-		if u.star>=3:
-			for j in range(u.star):
-				mark(p+Vector2(cos(j*2+t)*57,sin(j*2+t)*37),6,grade)
-		if combo:
-			label("合成",p.x,p.y+28,22,TEAL,120,5)
-
 func header():
 	panel(Rect2(0,-15,720,117),Color("091a35f5"),Color("c18f45"),12,2)
 	icon(4,46,48,61)
@@ -435,48 +348,67 @@ func header():
 	button("pause",Rect2(585,13,118,77),"暂停","dark",26)
 
 func commands():
-	var y := h-184
-	panel(Rect2(11,y,698,173),Color("0a1631"),Color("3c5384"),20)
+	var y:=h-COMMAND_HEIGHT
+	panel(Rect2(6,y,708,141),Color("0a1631"),Color("3c5384"),18)
+	var full:bool=not game.board.has(null)
+	var info:="点空位召唤   ·   点扩建增加阵位"
+	var hint_color:=BLUE
 	if selected>=0 and game.board[selected]!=null:
-		var u = game.board[selected]
-		var data = C.GUARDS[u.kind]
-		label("%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint],360,y+32,24,Color(data.color),655)
+		var u=game.board[selected]
+		var data=C.GUARDS[u.kind]
+		info="%s  %d 星    %s"%[data.name,u.star,C.ELITE[u.kind] if u.star>=3 else data.hint]
+		hint_color=Color(data.color)
+	elif folded:
+		info="点城墙展开阵地     ·     收起后仍会自动攻击"
+	elif full:
+		info="已满阵，合成或扩建可增加空位" if game.board.size()<Game.Rampart.LIMIT else "城墙已满，合成或回收可腾出空位"
+		hint_color=GOLD
 	elif game.oaths and (game.state=="ready" or floori(t/4.0)%2==0):
-		label("誓约    ·    "+Game.Pacts.labels(game.oaths),360,y+32,24,GOLD,652)
+		info="誓约   ·   "+Game.Pacts.labels(game.oaths)
+		hint_color=GOLD
 	elif game.kind==Game.Trials.Kind.VOYAGE and game.state=="live":
-		var stop := Game.Trials.Voyage.active(game)
-		var info: String = Game.Trials.Voyage.ISLES[stop][0]+"    ·    "+Game.Trials.Voyage.ISLES[stop][2] if stop>=0 else "守住本波后选择航线"
-		label("远征 %d 阶    ·    "%game.depth+info,360,y+32,23,TEAL,662)
+		var stop:=Game.Trials.Voyage.active(game)
+		var clue:String=Game.Trials.Voyage.ISLES[stop][0]+"   "+Game.Trials.Voyage.ISLES[stop][2] if stop>=0 else "守住本波后选择航线"
+		info="远征 %d 阶   ·   "%game.depth+clue
+		hint_color=TEAL
 	elif first_lesson and game.state=="ready" and game.merges>0:
-		label("再点空格召唤，准备好后点击迎战",360,y+31,24,GOLD,663)
+		info="点空位召唤，准备好后点击迎战"
+		hint_color=GOLD
 	elif game.merges==0:
-		label("拖动同星同伴合成   ·   也可依次点选",360,y+31,24,GOLD,660)
-	else:
-		var clue := "点选敌军集中火力   ·   再点一次取消" if floori(t/5.0)%2==1 else "点击空位召唤   ·   拖动不同守卫可换位"
-		label(clue,360,y+31,23,BLUE,661)
-	icon(1,54,y+109,54)
-	label(str(game.mana),128,y+107,35,TEAL,84)
-	button("summon",Rect2(185,y+62,282,94),"       召唤   %d"%game.price(),"gold" if game.mana>=game.price() else "off",31)
-	sprite("guard",game.bag[0],Vector2(232,y+104),67)
+		info="拖动同星同伴合成   ·   也可依次点选"
+		hint_color=GOLD
+	elif floori(t/5.0)%2==1:
+		info="点选敌军集火    ·    再点一次取消"
+	label(info,426,y+25,23,hint_color,539)
+	button("fold",Rect2(15,y+7,121,59),"展开" if folded else "收起","dark",24)
+	icon(1,42,y+102,48)
+	label(str(game.mana),96,y+101,30,TEAL,76)
+	var summon_style:="gold" if game.mana>=game.price() and not full else "off"
+	button("summon",Rect2(145,y+50,223,84),"      召唤 %d"%game.price(),summon_style,28)
+	sprite("guard",game.bag[0],Vector2(183,y+89),62)
 	if game.next_star()==2:
-		label("二星",232,y+131,20,TEAL,73,4)
+		label("二星",183,y+114,18,TEAL,64,4)
+	var can_build:bool=game.board.size()<Game.Rampart.LIMIT
+	var lit:bool=can_build and game.ramp.price()<=game.mana
+	button("rampart",Rect2(376,y+50,130,84),"","mint" if lit and full else "blue")
+	label("扩建" if can_build else "阵地",441,y+76,25,CREAM,114,3)
+	label("%d / %d"%[game.board.size()-game.board.count(null),game.board.size()],441,y+108,21,CREAM,114)
 	if selected>=0 and game.board[selected]!=null:
 		button("sell",Rect2(471,board_y-111,209,80),"回收 +%s"%game.refund(selected),"red",25)
 	if game.state=="ready":
-		button("start",Rect2(480,y+62,214,94),"迎战","mint",32)
+		button("start",Rect2(514,y+50,189,84),"迎战","mint",30)
 	else:
-		var kit = game.tactics
-		var ready: bool = kit.energy>=100.0
-		var data = Tactics.HEROES[kit.hero]
-		button("skill",Rect2(480,y+62,214,94),"","gold" if ready else "blue")
-		sprite("leader",kit.hero,Vector2(526,y+103),79)
-		var msg: String = data.skill if ready else "%d%%"%int(kit.energy)
-		label(msg,619,y+96,28,INK if ready else CREAM,120)
-		meter(Rect2(566,y+120,102,14),kit.energy/100.0,TEAL)
+		var kit=game.tactics
+		var ready:bool=kit.energy>=100.0
+		var data=Tactics.HEROES[kit.hero]
+		button("skill",Rect2(514,y+50,189,84),"","gold" if ready else "blue")
+		sprite("leader",kit.hero,Vector2(550,y+88),70)
+		label(data.skill if ready else "%d%%"%int(kit.energy),631,y+78,27,INK if ready else CREAM,109)
+		meter(Rect2(579,y+103,102,13),kit.energy/100.0,TEAL)
 		if ready:
-			mark(Vector2(688,y+67),13+3*sin(t*5),GOLD)
+			mark(Vector2(686,y+62),13+3*sin(t*5),GOLD)
 		if kit.buff>0:
-			label("超载 %.1f"%kit.buff,610,y+145,20,GOLD,132,3)
+			label("超载 %.1f"%kit.buff,630,y+113,18,GOLD,127,4)
 
 func hazard():
 	if game.cast_lane < 0:
@@ -499,43 +431,41 @@ func warning_bar():
 	panel(r,Color("410f29eb"),RED,22,3)
 	var spell: String = C.REGIONS[game.region].hazard
 	label("%s     %.1f 秒"%[spell,game.cast_left],360,r.position.y+28,26,GOLD,568)
-	label("在红色列合成，或集中火力打断",360,r.position.y+62,24,CREAM,585)
+	label("在红色路线合成，或集中火力打断",360,r.position.y+62,24,CREAM,585)
 	meter(Rect2(57,r.end.y-8,606,10),game.cast_left/game.cast_limit,RED)
 
 func onboarding():
-	if not first_lesson or game.state!="ready" or dragging or selected>=0:
+	if folded or not first_lesson or game.state!="ready" or dragging or selected>=0:
 		return
 	var period := fposmod(t*.82,1.0)
-	if game.pair(0,4):
+	if game.pair(0,4) and game.summons==0:
 		var start := rowpos(4)
 		var end := rowpos(0)
 		for k in [0,4]:
 			panel(tile(k).grow(2),Color.TRANSPARENT,GOLD,16,4)
-		var a := start.lerp(end,.22)
-		var b := start.lerp(end,.75)
-		draw_line(a,b,INK,11,true)
-		draw_line(a,b,GOLD,5,true)
-		var p := start.lerp(end,.25+.5*period)
-		draw_polyline(PackedVector2Array([p+Vector2(9,24),p,p+Vector2(25,-6)]),INK,14,true)
-		draw_polyline(PackedVector2Array([p+Vector2(9,24),p,p+Vector2(25,-6)]),Color.WHITE,7,true)
+		var a:=start.lerp(end,.17)
+		var b:=start.lerp(end,.83)
+		draw_line(a,b,INK,10,true)
+		draw_line(a,b,GOLD,4,true)
+		var p:=a.lerp(b,period)
+		var dir:=b.direction_to(a)
+		var arrow:=PackedVector2Array([p+dir.rotated(-.65)*24,p,p+dir.rotated(.65)*24])
+		draw_polyline(arrow,INK,12,true)
+		draw_polyline(arrow,Color.WHITE,6,true)
 	elif game.merges>0 and game.summons==0:
 		var empty: int = game.board.find(null)
 		if empty>=0 and game.mana>=game.price():
 			draw_arc(rowpos(empty),22+22*period,0,TAU,36,Color(GOLD,1-period),5,true)
 	else:
-		mark(Vector2(663,h-126+6*sin(t*4)),16,GOLD)
+		mark(Vector2(663,h-98+6*sin(t*4)),16,GOLD)
 
 func draw_field():
 	var road := Rect2(0,0,720,board_y+16)
 	draw_texture_rect(gallery.sheet(Gallery.ARENAS[game.region]),road,false,Color("d5dcee") if game.region==3 else Color.WHITE)
 	motes()
 	hazard()
-	for x in [264,456]:
+	for x in [249,471]:
 		draw_dashed_line(Vector2(x,120),Vector2(x,board_y-35),Color("e6f5ff45"),2,13)
-	for i in range(3):
-		var p := track(i,992)
-		draw_line(p+Vector2(-74,0),p+Vector2(74,0),Color("ffd693"),3,true)
-		gem(p,8,GOLD)
 	var front := [0.0,0.0,0.0]
 	for f in game.foes:
 		monster(f)
@@ -549,11 +479,6 @@ func draw_field():
 				targeting(f)
 				break
 	battlement()
-	for lane in range(3):
-		if game.blocked[lane]>0:
-			var p := rowpos(3+lane)
-			draw_rect(Rect2(p-Vector2(93,165),Vector2(186,330)),Color("620d2788"))
-			label("封锁 %.1f"%game.blocked[lane],p.x,p.y,29,RED,178,6)
 	effects()
 	warning_bar()
 	header()

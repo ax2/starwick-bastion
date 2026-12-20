@@ -14,7 +14,7 @@ static func capture(g) -> String:
 	return encode(snapshot(g))
 
 static func snapshot(g) -> Dictionary:
-	var data := {"schema":1,"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
+	var data := {"schema":1,"columns":g.ramp.extra.duplicate(),"random":g.rng.state,"tactics":g.tactics.rng.state,"hero":g.tactics.hero,
 		"level":g.tactics.level,"energy":g.tactics.energy,"buff":g.tactics.buff,"uses":g.tactics.uses,
 		"auto":g.tactics.automatic,"cards":g.tactics.earned,"audit":g.audit.snapshot()}
 	for name in INTS+FLOATS+ARRAYS:
@@ -88,7 +88,10 @@ static func valid(data: Dictionary) -> bool:
 	for delay in data.blocked:
 		if not delay is float or delay<0 or delay>6 or not is_finite(delay):
 			return false
-	if not data.get("board") is Array or data.board.size()!=9 or data.board.count(null)==9:
+	if not Game.Rampart.valid(data.get("columns")):
+		return false
+	var capacity:int=Game.Rampart.BASE+data.columns.size()
+	if not data.get("board") is Array or data.board.size()!=capacity or data.board.count(null)==capacity:
 		return false
 	for unit in data.board:
 		if unit==null:
@@ -106,6 +109,9 @@ static func restore(raw: String):
 		return null
 	var data = bytes_to_var(Marshalls.base64_to_raw(raw))
 	if data is Dictionary and data.get("schema")==1:
+		if not data.has("columns") and data.get("board") is Array and data.board.size()==9:
+			data.columns=[]
+			data.board.resize(Game.Rampart.BASE)
 		# v0.19 and earlier tracked only the four original combinations.
 		if data.get("reactions") is Array and data.reactions.size()==4:
 			data.reactions+=Game.C.blank_reactions().slice(4)
@@ -139,6 +145,8 @@ static func restore(raw: String):
 	Game.Trials.setup(g,data.kind,data.start_day,data.depth)
 	for key in INTS+FLOATS+ARRAYS:
 		g.set(key,data[key])
+	for col in data.columns:
+		g.ramp.add(col)
 	g.audit.restore(data.audit)
 	g.tactics.level = data.level
 	g.tactics.energy = data.energy

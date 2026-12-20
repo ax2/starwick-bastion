@@ -12,7 +12,7 @@ func expect(ok: bool,reason: String):
 func _init():
 	var b = Sim.new(2)
 	var first = b.board[0]
-	expect(not b.move(-1,0) and not b.move(1,10),"reject invalid slots")
+	expect(not b.move(-1,0) and not b.move(1,b.board.size()),"reject invalid slots")
 	expect(not b.summon(0) and b.mana==36,"occupied summon must be free")
 	expect(b.move(0,2) and b.board[2]==first,"swap")
 	expect(b.move(2,8) and b.board[2]==null,"move")
@@ -31,9 +31,9 @@ func _init():
 	expect(not b.summon() and cost==b.mana,"full board")
 	var amount = b.refund(0)
 	expect(b.sell(0) and b.mana==amount+cost,"refund")
-	for i in range(8):
+	for i in range(b.board.size()-1):
 		b.sell(i)
-	expect(not b.sell(8),"last guard")
+	expect(not b.sell(b.board.size()-1),"last guard")
 	b.mana = 0
 	expect(not b.summon(),"no spending below zero")
 	b = Sim.new(2)

@@ -67,7 +67,8 @@ func hit(id: int,rank: int,star: int):
 	var a=b.spawn(0,0,820)
 	var other=b.spawn(0,0,610)
 	b.board[0]=b.new_unit(id,star)
-	b.board[1].cd=1.0
+	b.board[9]=b.new_unit(1)
+	b.board[9].cd=1.0
 	if id==0:
 		b.board[0].casts=3
 	b.attack(0,b.board[0],a)
@@ -78,7 +79,7 @@ func hit(id: int,rank: int,star: int):
 		3,6: return other.full-other.hp
 		4: return a.armor
 		5: return a.poison
-		7: return 1.0-b.board[1].cd
+		7: return 1.0-b.board[9].cd
 		8: return a.mark
 	return -1.0
 

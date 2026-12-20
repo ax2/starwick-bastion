@@ -1,5 +1,5 @@
 extends SceneTree
-# Rendered synthetic load: three lanes, 36 foes, nine elite defenders. Excluded from exports.
+# Rendered synthetic load: three lanes, 36 foes, 12 or 24 elite defenders. Excluded from exports.
 var app
 
 func _initialize():
@@ -18,7 +18,11 @@ func run():
 	app.quality=2
 	app.apply_quality()
 	var g = app.game
-	for i in range(9):
+	if "--expanded" in OS.get_cmdline_user_args():
+		g.mana=1000
+		for i in range(12):
+			g.expand(i%6)
+	for i in range(g.board.size()):
 		g.board[i]=g.new_unit(i%6,3)
 	g.queue.clear()
 	g.rate=150.0

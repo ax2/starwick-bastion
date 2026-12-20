@@ -85,13 +85,13 @@ func combat():
 		expect(is_equal_approx(near.full-near.hp,diff*ratio) and is_equal_approx(middle.full-middle.hp,diff*ratio),"two nearest behind")
 		expect(far.hp==far.full and off.hp==off.full and ahead.hp==ahead.full,"correct lane and direction")
 		b.board[1].star=star
-		for index in [0,2,4,6,7]:
+		for index in [0,2,4,6,7,9,10]:
 			b.board[index]=b.new_unit(7 if index==4 else 6)
 			b.board[index].cd=.6
 		b.attack(1,b.board[1],off)
 		var remaining:=.46 if star==1 else .37
-		expect(is_equal_approx(b.board[0].cd,remaining) and is_equal_approx(b.board[2].cd,remaining),"adjacent tempo")
-		expect(b.board[4].cd==.6 and b.board[7].cd==.6,"no self amplification or distant buffs")
+		expect(is_equal_approx(b.board[9].cd,remaining) and is_equal_approx(b.board[10].cd,remaining),"adjacent tempo")
+		expect(b.board[4].cd==.6 and b.board[0].cd==.6 and is_equal_approx(b.board[7].cd,remaining),"no self amplification or distant buffs")
 		b.board[2]=b.new_unit(7,star)
 		b.board[3]=b.new_unit(1)
 		b.board[3].cd=.4

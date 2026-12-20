@@ -1,13 +1,13 @@
 # 星炬堡垒 · Starwick Bastion
 
-守住浮空城的最后一盏星炬。三路敌军正逼近城门，手里只有一对可以合成的守卫。现在合成能打穿整列敌军。留到首领抬手时再合成，又能打断致命一击。
+守住浮空城的最后一盏星炬。三路敌军正逼近城门，手里只有一对可以合成的守卫。现在合成能打穿一路敌军。留到首领抬手时再合成，又能打断致命一击。
 
 An offline, portrait merge tower defense game for touch and mouse, built with **Godot 4.6.2** and GDScript. The game interface is in Simplified Chinese. The source includes all art, music, fonts and sound effects.
 
 <p>
   <img src="docs/home.png" width="31%" alt="浮空城主界面">
   <img src="docs/battle.png" width="31%" alt="熔谷龙巢首领施法预警">
-  <img src="docs/merge.png" width="31%" alt="合成冲击击中整列敌军">
+  <img src="docs/merge.png" width="31%" alt="合成冲击击中整路敌军">
 </p>
 
 ## 开始游戏
@@ -21,18 +21,33 @@ godot --path game
 
 第一次玩可以先点主界面右上角的「?」。在作战手册中拖动两名青羽，合成后召唤一名新守卫。练习可以无限重来，战斗中也能从暂停菜单进入，练习不会影响存档或消耗资源。
 
-1. 选择「开始守卫」。把第二排中间的守卫拖到左上角的同伴，获得一名二星守卫。点空位即可在指定位置召唤下一名守卫。备战没有倒计时。
+1. 选择「开始守卫」。把第二排从左数第四位的守卫拖到左上角的同伴，获得一名二星守卫。点空位即可在指定位置召唤下一名守卫。备战没有倒计时。
 2. 点击「迎战」。同种同星合成，最高五星。不同守卫换位，空位可移动。也可以依次点两个格子代替拖动。选中守卫后可回收晶石。
-3. 本列优先开火，跨列支援通常只有 60% 伤害。点击敌人让射程内的守卫集火，再点一次取消。三星解锁专长，五星跨列全伤。
-4. 红色列亮起时，在该列合成或在读条结束前打掉首领 34% 的最大生命可打断施法。右下角的英雄技能需要蓄满能量，可在英雄页开启自动施放。
+3. 本路优先开火，跨路支援通常只有 60% 伤害。点击敌人让射程内的守卫集火，再点一次取消。三星解锁专长，五星跨路全伤。
+4. 红色路线亮起时，在这一路的任意一列合成或在读条结束前打掉首领 34% 的最大生命可打断施法。右下角的英雄技能需要蓄满能量，可在英雄页开启自动施放。
 5. 守住五波即获胜，城防剩余至少一半获两星，满城防获三星。失败后可参考战报中的薄弱路线调整阵容。
 
 | Windows 快捷键 | 功能 |
 | --- | --- |
 | 空格 | 迎战、暂停、继续 |
 | Q / E | 召唤 / 英雄技能 |
+| R / F | 扩建 / 收起或展开阵地 |
 | Tab | 切换 1 倍和 2 倍速 |
 | Esc | 返回或暂停 |
+
+## 可扩建城墙
+
+<p>
+  <img src="docs/wall.png" width="31%" alt="六列双排城墙与合成教程">
+  <img src="docs/expand.png" width="31%" alt="六列独立扩建预览">
+  <img src="docs/fold.png" width="31%" alt="以三路驻军概览代替展开的城墙">
+</p>
+
+- 三路各有两列。开局 12 位，在备战或交战中点「扩建」，选择任一列的加号，确认后加一位。每列可有 2 至 4 排，全场最多 24 位。首次花 12 枚晶石，此后每次多 4 枚，扩建仅本局生效。菜单打开时暂停战斗。
+- 「召唤」优先填入最新的扩建空位。点空位可以直接指定目的地。前排射程远，后排适合补漏。潮歌能帮助上下左右实际相邻的守卫。朝预警路线的任一阵位合成都能打断。
+- 「收起」只显示三路的代表守卫、人数和容量，仍可攻击、召唤和使用英雄技能。点城墙或「展开」就能继续布阵。
+- [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。
+- 升级前的九格续战会把每名守卫带回原来那一路，补齐三个空位。游戏在波次起点存档，本波内的调整会随下一次存档保留。
 
 ## 模式与养成
 
@@ -66,7 +81,7 @@ godot --path game
 | 沸歌 | 烬火 → 潮歌 | 追加灼烧伤害，回复 2 点基础英雄能量 |
 | 震潮 | 铜锤 → 潮歌 | 每个脆甲敌人仅触发一次，击退 9% 路程，首领改受重击 |
 
-潮歌同时满足两种触发条件时优先发动震潮。旧存档的四种联动计数可直接带入。
+潮歌同时满足两种触发条件时优先发动震潮。旧存档的四种联动计数可直接带入。下方霜月冰峡和联动战报来自 Android 模拟器中的同一局，16 位守卫同时上阵。
 
 <p>
   <img src="docs/links.png" width="31%" alt="临时编队时查看联动和缺少的守卫">
@@ -97,7 +112,9 @@ godot --headless --path game --script res://tests/oaths.gd -- --simulate
 godot --headless --path game --script res://tests/engravings.gd
 godot --headless --path game --script res://tests/links.gd
 godot --headless --path game --script res://tests/gallery.gd
+godot --headless --path game --script res://tests/rampart.gd
 godot --headless --path game --script res://tests/cohort.gd
+godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved
 godot --headless --path game --script res://tests/voyage.gd -- --simulate
 godot --headless --path game --script res://tests/stars.gd -- --balance --extended
@@ -106,6 +123,7 @@ godot --headless --path game --script res://tests/lineup.gd -- --simulate
 godot --headless --path game --script res://tests/lineup.gd -- --finale
 godot --headless --path game --script res://tests/simulate.gd -- --campaign
 godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
+godot --path game --resolution 720x1280 --script res://tests/benchmark.gd -- --expanded
 ```
 
 模拟脚本通过固定策略比较关卡，不能代表玩家胜率。压力测试需图形环境。已有 Windows 和 Android 虚拟设备验证。实体手机、iOS 和商店发行未验证。
@@ -118,7 +136,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
   <img src="docs/contribution.png" width="31%" alt="六名出战守卫和英雄的伤害贡献">
 </p>
 
-主城点「编队」。一队保留原有阵容，二队预置重炮和寒霜，三队预置剧毒和火焰。点两名守卫可交换位置，切换队伍保留草稿。「启用」保存三队的改动并用当前队出战，点取消放弃草稿。首发三人按左右顺序入场，最左侧再复制一人到中间格。下三名轮换守卫和首发三人共同组成召唤池，每组六次召唤六人各出现一次。候补不上场。备战界面显示当前阵容中对每种预告敌人的最高伤害倍率，实际输出还受射速、星级和状态影响。
+主城点「编队」。一队保留原有阵容，二队预置重炮和寒霜，三队预置剧毒和火焰。点两名守卫可交换位置，切换队伍保留草稿。「启用」保存三队的改动并用当前队出战，点取消放弃草稿。首发三人按左右顺序入场，最左侧再复制一人到中路第二排。下三名轮换守卫和首发三人共同组成召唤池，每组六次召唤六人各出现一次。候补不上场。备战界面显示当前阵容中对每种预告敌人的最高伤害倍率，实际输出还受射速、星级和状态影响。
 
 | 守卫 | 特点 | 三星效果 |
 | --- | --- | --- |
@@ -132,7 +150,7 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 
 <p>
   <img src="docs/oaths.png" width="31%" alt="誓约选择">
-  <img src="docs/sealed.png" width="31%" alt="封锁一列与双层甲壳">
+  <img src="docs/sealed.png" width="31%" alt="封锁一路与双层甲壳">
   <img src="docs/tribute.png" width="31%" alt="取得三枚印记">
 </p>
 
@@ -141,8 +159,8 @@ godot --path game --resolution 720x1280 --script res://tests/benchmark.gd
 | 规则 | 挑战 | 对策 |
 | --- | --- | --- |
 | 铁甲 | 每组三名敌人中第二名获得两层甲壳 | 用铜锤直接击碎 |
-| 暗锁 | 每波开始轮流封锁一列 6 秒 | 在该列合成即可提前解封 |
-| 断援 | 五星前跨列支援伤害再减半 | 均衡安排各列火力 |
+| 暗锁 | 每波开始轮流封锁一路 6 秒 | 在该路合成即可提前解封 |
+| 断援 | 五星前跨路支援伤害再减半 | 均衡安排各路火力 |
 | 贫矿 | 每次召唤多消耗 3 晶石 | 选菲洛或带上星矿补给 |
 | 暮蚀 | 战斗蓄能减少 40% | 开局能量加成仍完整生效 |
 | 危城 | 每个突破者多扣 1 点城防 | 以寒霜和快速射击拦截冲锋 |

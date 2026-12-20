@@ -34,6 +34,8 @@ var tactics: Tactics
 const DT = 1.0 / 30.0
 const CAP = 5
 var rng := RandomNumberGenerator.new()
+const Rampart=preload("res://core/rampart.gd")
+var ramp:=Rampart.new()
 var board: Array = []
 var foes: Array = []
 var bag: Array = []
@@ -81,7 +83,7 @@ func _init(seed_value := 1, place := 0, hero := 0, step := 0, picks := C.DEFAULT
 	if mission in [9,14,19]:
 		cast_limit = 3.0
 	rng.seed = seed_value
-	board.resize(9)
+	board.resize(Rampart.BASE)
 	for i in [0,1,2,4]:
 		board[i] = new_unit(lineup[0 if i==4 else i])
 	refill()
@@ -154,12 +156,22 @@ func next_star() -> int:
 func can_play() -> bool:
 	return state in ["ready","live"]
 
+func expand(column: int) -> bool:
+	if not can_play() or mana<ramp.price() or not ramp.can_add(column):
+		return false
+	var cost:=ramp.price()
+	if not ramp.add(column):
+		return false
+	mana-=cost
+	board.append(null)
+	return true
+
 func summon(index := -1) -> bool:
 	if not can_play() or mana < price():
 		return false
 	if index == -1:
-		index = board.find(null)
-	if index < 0 or index >= 9 or board[index] != null:
+		index = ramp.vacancy(board)
+	if index < 0 or index >= board.size() or board[index] != null:
 		return false
 	mana -= price()
 	board[index] = new_unit(bag.pop_front(),next_star())
@@ -170,26 +182,26 @@ func summon(index := -1) -> bool:
 	return true
 
 func refund(index: int) -> int:
-	if index < 0 or index >= 9 or board[index] == null:
+	if index < 0 or index >= board.size() or board[index] == null:
 		return 0
 	return 6 * (1 << (board[index].star-1))
 
 func sell(index: int) -> bool:
-	if not can_play() or refund(index) == 0 or board.count(null) >= 8:
+	if not can_play() or refund(index) == 0 or board.count(null) >= board.size()-1:
 		return false
 	mana += refund(index)
 	board[index] = null
 	return true
 
 func pair(a: int,b: int) -> bool:
-	if a == b or a < 0 or a > 8 or b < 0 or b > 8:
+	if a == b or a < 0 or a >= board.size() or b < 0 or b >= board.size():
 		return false
 	var left = board[a]
 	var right = board[b]
 	return left != null and right != null and left.kind == right.kind and left.star == right.star and left.star < CAP
 
 func move(a: int, b: int) -> bool:
-	if not can_play() or a == b or a < 0 or a > 8 or b < 0 or b > 8 or board[a] == null:
+	if not can_play() or a == b or a < 0 or a >= board.size() or b < 0 or b >= board.size() or board[a] == null:
 		return false
 	var unit = board[a]
 	if not pair(a,b):
@@ -204,12 +216,13 @@ func move(a: int, b: int) -> bool:
 	tactics.add_energy((15 if tactics.has(4) else 5)+(6 if talent==2 else 0))
 	if tactics.hero==2:
 		mana += 3
-	if cast_lane==b%3:
+	var lane:=ramp.lane(b)
+	if cast_lane==lane:
 		stop_cast()
-	blocked[b%3] = 0.0
+	blocked[lane] = 0.0
 	emit({"type":"merge","slot":b,"kind":unit.kind,"amount":unit.star})
 	for f in foes:
-		if f.lane == b%3 and f.hp > 0:
+		if f.lane == lane and f.hp > 0:
 			strike(f,unit.kind,(76.0 if tactics.has(4) else 38.0)*C.RANK_POWER[unit.star]*pulse_mod*(1.35 if starred(Stars.PISTON) else 1.0))
 	collect_dead()
 	return true
@@ -385,8 +398,8 @@ func focus(id: int) -> bool:
 	return false
 
 func aim(index: int) -> Dictionary:
-	var lane := index%3
-	var reach: float = 176.0 + floor(index/3.0)*55.0
+	var lane := ramp.lane(index)
+	var reach: float = 176.0 + ramp.row(index)*55.0
 	if board[index].kind==0:
 		reach -= 66.0
 	var best := {}
@@ -413,7 +426,7 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	unit.casts += 1
 	var elite: bool = unit.star>=3
 	var power: float = def.damage*C.RANK_POWER[unit.star]
-	var support: bool=index%3!=target.lane and unit.star<CAP
+	var support: bool=ramp.lane(index)!=target.lane and unit.star<CAP
 	power *= tactics.attack_power(unit.star,support)
 	if support and oaths & Pacts.LONELY:
 		power*=.5
@@ -427,7 +440,7 @@ func attack(index: int,unit: Dictionary,target: Dictionary) -> void:
 	power *= 1.0+dynamo_power()
 	if tactics.buff>0 and starred(Stars.OVERDRIVE):
 		power *= 1.13
-	if index<3 and talent==1:
+	if ramp.row(index)==0 and talent==1:
 		power *= 1.18
 	emit({"type":"shot","slot":index,"kind":k,"star":unit.star,"lane":target.lane,"p":target.p})
 	strike(target,k,power)
@@ -481,8 +494,8 @@ func pierce(target: Dictionary,power: float,elite: bool) -> void:
 		origin=other.p
 
 func inspire(index: int,elite: bool) -> void:
-	for near in [index-3,index+3,index-1,index+1]:
-		if near<0 or near>=board.size() or absi(near%3-index%3)>1:
+	for near in range(board.size()):
+		if not ramp.adjacent(index,near):
 			continue
 		var ally = board[near]
 		if ally==null or ally.kind==7 or ally.cd<=0:
@@ -661,13 +674,13 @@ func tick() -> void:
 			spawn_cd = maxf(1.22,2.54-0.18*wave) if spawned%3==0 else 0.24
 	for lane in range(3):
 		blocked[lane] = maxf(0,blocked[lane]-DT)
-	for i in range(9):
+	for i in range(board.size()):
 		var u = board[i]
 		if u == null:
 			continue
 		u.kick = maxf(0,u.kick-DT)
 		u.cd -= DT
-		if u.cd <= 0 and blocked[i%3]<=0:
+		if u.cd <= 0 and blocked[ramp.lane(i)]<=0:
 			var victim := aim(i)
 			if not victim.is_empty():
 				attack(i,u,victim)

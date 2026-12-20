@@ -7,7 +7,7 @@ const FILES={
 	"oath":"oaths","vanguard":"vanguard","sand":"sandpack","solar":"dawnstars",
 	"lunar":"moonstars","cog":"gearstars","isle":"isles","guard":"guard",
 	"rift":"rift","item":"relics","portrait":"portraits","elite":"ascended",
-	"sea":"voyage","sky":"citadel","dawn":"dawn"
+	"sea":"voyage","sky":"citadel","dawn":"dawn","rampart":"rampart"
 }
 var loaded:={}
 var jobs:={}
@@ -39,7 +39,7 @@ func prepare_home():
 	request("portrait")
 
 func prepare_arena(region: int, team: Array):
-	queue=[ARENAS[region],"rift"]
+	queue=[ARENAS[region],"rampart","rift"]
 	if region==3:
 		queue.append("sand")
 	for k in team:
