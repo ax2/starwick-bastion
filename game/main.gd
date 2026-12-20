@@ -1,4 +1,4 @@
-extends "res://ui/engraving_view.gd"
+extends "res://ui/manual.gd"
 
 const Book = preload("res://core/checkpoint.gd")
 var pending
@@ -241,6 +241,9 @@ func draw_panel():
 		button("discard",Rect2(87,cy+198,219,93),"放弃本局","dark",27)
 		button("continue",Rect2(329,cy+198,294,93),"继续守卫","gold",31)
 		return
+	if modal=="help":
+		manual_panel(cy)
+		return
 	if modal=="marks":
 		engraving_menu(cy)
 		return
@@ -283,34 +286,23 @@ func draw_panel():
 	if modal=="guide":
 		guide(cy)
 		return
-	var height: float = {"pause":500,"outcome":794,"settings":781,"help":730,"exit":344,"credits":520}.get(modal,430)
+	var height: float = {"pause":500,"outcome":794,"settings":781,"exit":344,"credits":520}.get(modal,430)
 	var y: float = cy-height*.5
 	panel(Rect2(45,y,630,height),NIGHT,GOLD,34,3)
 	panel(Rect2(55,y+10,610,height-20),Color.TRANSPARENT,Color("415880"),26,2)
-	var titles := {"pause":"战斗暂停","outcome":"守卫成功" if result_stars else "防线失守","settings":"游戏设置","help":"作战指南","exit":"离开星炬堡垒？","credits":"制作与许可"}
+	var titles := {"pause":"战斗暂停","outcome":"守卫成功" if result_stars else "防线失守","settings":"游戏设置","exit":"离开星炬堡垒？","credits":"制作与许可"}
 	if modal=="outcome" and trial==Trials.Kind.ENDLESS:
 		titles.outcome = "无尽战报"
 	label(titles.get(modal,""),360,y+67,43,GOLD)
 	title_rule(y+123)
 	match modal:
 		"pause":
+			button("help",Rect2(544,y+32,74,74),"?","dark",32)
 			button("resume",Rect2(102,y+162,516,90),"继续战斗","gold")
 			button("report",Rect2(102,y+273,164,86),"战况","blue",26)
 			button("guide",Rect2(278,y+273,164,86),"图鉴","blue",26)
 			button("settings",Rect2(454,y+273,164,86),"设置","blue",26)
 			button("retire",Rect2(102,y+377,516,82),"撤离并结算" if trial==1 and game.wave>1 else "结束本局并返回","dark",27)
-		"help":
-			var info := [
-				["守住三路","同列火力最强，跨列支援只造成 60% 伤害。"],
-				["召唤守卫","点击空格指定落点，击败敌军可收集晶石。"],
-				["拖动合成","同种同星升阶，立刻轰击落点所在列。"],
-				["英雄技能","右下角能量满后点击施放，可在英雄页开启自动。"]]
-			for i in range(4):
-				var yy: float = y+177+i*106
-				icon([4,1,2,8][i],129,yy+19,60)
-				label(info[i][0],393,yy,29,GOLD,435)
-				label(info[i][1],393,yy+43,23,CREAM,446)
-			button("back",Rect2(112,y+594,496,90),"知道了","gold")
 		"settings":
 			var states := [audio.music_on,audio.enabled,theme_fx,show_damage,rumble]
 			var names := ["背景音乐","战斗音效","粒子光效","伤害数字","震动反馈"]
@@ -507,6 +499,9 @@ func guide(cy: float):
 func open_info(name: String):
 	previous = modal
 	modal = name
+	if name=="help":
+		manual_tab=0
+		reset_practice()
 	if name=="guide":
 		book_tab = 0
 		guard_page = 0
@@ -669,7 +664,9 @@ func dispatch(key: String):
 			else:
 				recycle()
 		_:
-			if modal=="marks":
+			if modal=="help":
+				learn_action(key)
+			elif modal=="marks":
 				mark_action(key)
 			elif modal=="oath" and key.begins_with("pledge"):
 				choose_oath(int(key.right(1)))
@@ -754,6 +751,8 @@ func go_back():
 	elif modal=="pause":
 		modal = ""
 	elif modal!="":
+		if modal=="help":
+			drill=null
 		modal = previous
 		previous = ""
 	elif mode=="battle":
@@ -800,7 +799,11 @@ func pointer_action(p: Vector2,id: int,action: int):
 	var src := drag
 	var moved := dragging
 	cancel_pointer()
-	if key!="" and key==query(p):
+	var drop:=query(p)
+	if modal=="help" and manual_tab==0 and key.begins_with("practice_card") and drop.begins_with("practice_card") and key!=drop:
+		marked_card=int(key.right(1))
+		dispatch(drop)
+	elif key!="" and key==drop:
 		audio.play("select")
 		dispatch(key)
 	elif mode=="battle" and modal=="":

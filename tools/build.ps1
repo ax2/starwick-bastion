@@ -11,6 +11,8 @@ function Invoke-StarwickEngine {
     $hasError = $false
     $verified = $false
     $isTest = $args -contains '--script'
+    # A failed script may stop its coroutine before the SceneTree can quit.
+    if ($isTest) { $args += @('--quit-after', '3600') }
     & $Godot --headless --path $game @args 2>&1 | ForEach-Object {
         $line = [string] $_
         if ($line -match 'ERROR:|Parse Error:|Compile Error:') { $hasError = $true }
@@ -21,6 +23,12 @@ function Invoke-StarwickEngine {
     if ($isTest -and !$verified) { throw "A test suite did not report a successful result" }
 }
 if ($Stage -in '.', '..') { throw 'Expected a stage name' }
+$version = (Select-String -LiteralPath "$game/project.godot" -Pattern '^config/version="([^"]+)"$').Matches.Groups[1].Value
+$apkVersion = (Select-String -LiteralPath "$game/export_presets.cfg" -Pattern '^version/name="([^"]+)"$').Matches.Groups[1].Value
+$apkCode = (Select-String -LiteralPath "$game/export_presets.cfg" -Pattern '^version/code=(\d+)$').Matches.Groups[1].Value
+if (!$version -or $version -ne $apkVersion -or ($version -match '^0\.(\d+)\.0$' -and $Matches[1] -ne $apkCode)) {
+    throw "Android version $apkVersion ($apkCode) differs from project $version"
+}
 Invoke-StarwickEngine --import
 Invoke-StarwickEngine --script res://tests/rules.gd
 Invoke-StarwickEngine --script res://tests/controls.gd
@@ -37,6 +45,10 @@ Invoke-StarwickEngine --script res://tests/engravings.gd
 $win = Join-Path $build 'Windows'
 New-Item -Path $win -ItemType Directory -Force | Out-Null
 Invoke-StarwickEngine --export-release Windows "$win/StarwickBastion.exe"
+$metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo("$win/StarwickBastion.exe")
+if (!$version -or $metadata.ProductVersion -ne "$version.0" -or $metadata.FileVersion -ne "$version.0" -or $metadata.ProductName -ne 'Starwick Bastion') {
+    throw "Windows application metadata does not match project $version"
+}
 Copy-Item -LiteralPath "$root/LICENSE" -Destination "$win/LICENSE.txt"
 Copy-Item -Path "$game/credits/*.txt" -Destination $win
 if ($Android) {

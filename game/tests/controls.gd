@@ -36,6 +36,32 @@ func run():
 	app.ui_seed = 8
 	app.audio.enabled=false
 	app.set_process(false)
+	var before:Dictionary=app.profile.p.duplicate(true)
+	await tap("help")
+	await tap("practice_card0")
+	await tap("practice_card0")
+	expect(app.marked_card==-1,"cancel tutorial pick")
+	await tap("practice_card0")
+	await tap("practice_card1")
+	expect(app.drill.merges==1 and app.drill.board[4].star==2,"tap into right card")
+	await tap("practice_call")
+	expect(app.drill.summons==1 and app.drill.board[0].star==1,"call into left slot")
+	await tap("practice_again")
+	await process_frame
+	await process_frame
+	var left=app.hot.practice_card0.get_center()
+	var right=app.hot.practice_card1.get_center()
+	app.pointer_action(right,1,1)
+	app.pointer_action(left,1,0)
+	app.pointer_action(left,1,-1)
+	expect(app.drill.merges==1 and app.drill.board[0].star==2,"drag into left card")
+	await tap("practice_call")
+	expect(app.drill.summons==1 and app.drill.board[4].star==1,"call into right slot")
+	for page in [1,2,3,0]:
+		await tap("manual_tab"+str(page))
+		expect(app.manual_tab==page and app.drill.summons==1,"switching pages retains practice")
+	await tap("back")
+	expect(app.modal=="" and app.drill==null and app.game==null and app.profile.p==before,"practice leaves profile alone")
 	await tap("guide")
 	expect(app.modal=="guide","guide open")
 	await tap("evolution")
@@ -145,6 +171,14 @@ func run():
 	var time=app.game.elapsed
 	app._process(1.0)
 	expect(app.modal=="pause" and app.game.elapsed==time,"freeze")
+	var saved_run:String=app.profile.p.checkpoint
+	await tap("help")
+	await tap("practice_card0")
+	await tap("practice_card1")
+	app._process(1.0)
+	expect(app.modal=="help" and app.game.elapsed==time and app.game.summons==2,"manual cannot affect combat")
+	await tap("back")
+	expect(app.modal=="pause" and app.profile.p.checkpoint==saved_run,"practice preserves checkpoint")
 	await tap("report")
 	expect(app.modal=="report" and app.report_page==0,"pause report")
 	await tap("report_tab1")
