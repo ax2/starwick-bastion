@@ -74,6 +74,19 @@ godot --path game
 - [查看 24 人满编时的合成高亮](docs/wide.png)。这张功能样例使用指定星级和晶石。也可以查看[满编实战](docs/full-play.png)、[同一帧收起的样子](docs/full-small.png)与[各列分布](docs/full-view.png)。后三张由初始档菲洛和一队在无尽模式自动操作取得，从单排 6 位出发，只用战斗收入补开 6 个免费位置、购买 12 个扩建位和召唤 20 名守卫。第 10 波击杀累计 117 时达到 24 人，余 2 晶石。
 - 升级前的九格续战会把每名守卫带回原来那一路，补齐三个空位。游戏在波次起点存档，本波内的调整会随下一次存档保留。
 
+### 收起后如何合成
+
+<p>
+  <img src="docs/tray-hint.png" width="31%" alt="左右路线兵力和可合成路线的青色双箭头">
+  <img src="docs/tray-preview.png" width="31%" alt="上滑左路将两位青羽合到左前排">
+  <img src="docs/tray-target.png" width="31%" alt="24 人满编实战中选择中路落点">
+</p>
+
+从要反击的路线条向上滑。双箭头代表有同种同星的搭档。每张卡代表一个落点，最多八张。拖到卡片上，手指上方会显示移动方向、结果星级和整路冲击能命中多少人。卡片高亮后松手即合成，滑回城墙取消。操作过程中战斗继续，点按城墙仍可展开。
+
+- 同路有伙伴时优先取同路，其次取其他路线的富余守卫，同等条件先取后排。只剩最后一名守卫的路线会有[空防警告](docs/tray-caution.png)。想指定另一名守卫时，展开后拖动即可。
+- 预警出现时，选择正确的落点能打断首领、清除封锁或[封印沙隙](docs/tray-seal.png)。[成功后](docs/tray-sealed.png)仍然收起，可以继续拖动召唤补位。空防与沙隙图使用指定战局演示。
+
 ### 一次调整多列
 
 <p>
@@ -220,6 +233,7 @@ godot --headless --path game --script res://tests/opening.gd
 godot --headless --path game --script res://tests/relief.gd
 godot --headless --path game --script res://tests/sight.gd
 godot --headless --path game --script res://tests/viewport.gd
+godot --headless --path game --script res://tests/tray.gd
 godot --headless --path game --script res://tests/cohort.gd
 godot --headless --path game --script res://tests/cohort.gd -- --expanded
 godot --headless --path game --script res://tests/oaths.gd -- --engraved

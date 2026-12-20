@@ -20,6 +20,9 @@ const VIOLET:=Color("e7adff")
 const COMMAND_HEIGHT:=146.0
 const LANE_NAMES:=["左路","中路","右路"]
 var folded:=false
+const MergeTray=preload("res://ui/merge_tray.gd")
+var merge_tray:=MergeTray.new()
+var merge_routes:=0
 var deploying:=false
 var blueprint:=preload("res://ui/construction_view.gd").new()
 var build_col:=-1
@@ -87,6 +90,7 @@ func lane_count(lane: int) -> int:
 	return n
 
 func draw_small_wall():
+	merge_routes=MergeTray.available(game)
 	interactive("open_front",Rect2(0,board_y,720,wall_height))
 	for lane in range(3):
 		var x:=lane_x(lane)
@@ -96,7 +100,7 @@ func draw_small_wall():
 		var arrived:=false
 		for j in range(fx.size()-1,-1,-1):
 			var e=fx[j]
-			if e.type=="summon" and game.ramp.lane(e.slot)==lane and game.board[e.slot]!=null:
+			if e.type in ["summon","merge"] and game.ramp.lane(e.slot)==lane and game.board[e.slot]!=null:
 				best=game.board[e.slot]
 				arrived=true
 				panel(Rect2(x-108,v-36,216,68),Color(TEAL,.21),TEAL,14,3)
@@ -108,15 +112,28 @@ func draw_small_wall():
 				best=unit
 		if best!=null:
 			sprite("elite" if best.star>=3 else "guard",best.kind,Vector2(x-65,v),62)
+			if best.star>1:
+				glyph(BADGE,Vector2(x-92,v-16),Vector2(16,16),Color(C.RANK_COLOR[best.star]))
+				label(str(best.star),x-92,v-16,17,INK,19)
 		else:
 			icon(4,x-65,v,47)
+		var can_merge:bool=(merge_routes&(1<<lane))!=0
+		if can_merge and not deploying:
+			var hint:=VIOLET if game.ambush.warns(lane) else (GOLD if game.cast_lane==lane else TEAL)
+			var top:=Vector2(x+93,v-3+sin(t*5)*3)
+			glow(top,24,Color(hint,.4))
+			for dy in [0,11]:
+				var p:=top+Vector2(0,dy)
+				draw_polyline(PackedVector2Array([p+Vector2(-8,3),p+Vector2(0,-5),p+Vector2(8,3)]),hint,3,true)
 		var lock:float=game.blocked[lane]
 		var detail: String="封锁 %.1f"%lock if lock>0 else "%s  %d / %d"%[LANE_NAMES[lane],lane_count(lane),cells]
+		var centered:=x+(22 if can_merge else 31)
+		var room:=107 if can_merge else 132
 		if game.ambush.warns(lane):
-			label("%s %.1f"%[LANE_NAMES[lane],game.ambush.seconds()],x+31,v,24,VIOLET,132,4)
+			label("%s %.1f"%[LANE_NAMES[lane],game.ambush.seconds()],centered,v,24,VIOLET,room,4)
 			panel(Rect2(x-108,v-36,216,68),Color.TRANSPARENT,VIOLET,14,3)
 		else:
-			label(detail,x+31,v,23,RED if lock>0 else CREAM,132,3)
+			label(detail,centered,v,23,RED if lock>0 else CREAM,room,3)
 
 func foothold(p:Vector2,edge:Color,empty:bool,highlight:bool):
 	var center:=p+Vector2(0,5 if empty else 18)

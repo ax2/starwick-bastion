@@ -380,10 +380,22 @@ func commands(sight:Dictionary):
 		if game.board.size()<Game.Rampart.BASE and (full or relief_column(0)>=0 or relief_column(1)>=0 or relief_column(2)>=0):
 			info="拖到满路增援，只收召唤费" if folded else "拖至增援区加位，只收召唤费"
 		hint_color=TEAL
+	elif merge_tray.lane>=0:
+		info="松开合成    ·    拖回城墙取消" if not sight.is_empty() else "拖至卡片合成    ·    松开取消"
+		if merge_tray.choices.is_empty():
+			info="松开取消    ·    点城墙可展开调位"
+		hint_color=TEAL
 	elif game.ambush.active():
 		var route:String=LANE_NAMES[game.ambush.lane]
 		info=("展开阵地，在%s合成" if folded else "在%s合成，封印沙隙")%route+"  +%d 晶石"%Game.Ambush.REWARD
+		if folded and merge_routes&(1<<game.ambush.lane):
+			info="从%s上滑合成，封印沙隙  +%d 晶石"%[route,Game.Ambush.REWARD]
 		hint_color=VIOLET
+	elif folded and merge_routes and (game.cast_lane>=0 or full or floori(t/4)%2==0):
+		info="上滑带箭头的路线合成    ·    点按展开"
+		if game.cast_lane>=0 and merge_routes&(1<<game.cast_lane):
+			info="从%s上滑合成，打断首领施法"%LANE_NAMES[game.cast_lane]
+		hint_color=TEAL
 	elif selected>=0 and game.board[selected]!=null:
 		var u=game.board[selected]
 		var data=C.GUARDS[u.kind]
@@ -418,7 +430,7 @@ func commands(sight:Dictionary):
 		info="可将召唤按钮拖到空位    ·    点击扩建加位"
 	elif floori(t/5.0)%2==1:
 		info="点选敌军集火    ·    再点一次取消"
-	if not sight.is_empty() and not deploying and not game.ambush.active():
+	if not sight.is_empty() and not folded and not deploying and not game.ambush.active():
 		var preview:=sight_summary(sight)
 		if preview!="":
 			info=preview
@@ -574,6 +586,9 @@ func draw_field(allow_sight:=true):
 	sand_alert()
 	header()
 	commands(sight)
+	if merge_tray.lane>=0:
+		merge_tray.paint(self,sight)
+		return
 	if game.state=="ready":
 		if not deploying and not dragging and sight.is_empty():
 			draw_forecast()

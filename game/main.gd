@@ -176,7 +176,7 @@ func _draw():
 		canvas_offset=jitter
 		draw_set_transform(jitter)
 		draw_field(modal=="")
-		if game.state=="ready" and selected<0 and not deploying and profile.p.equipped and trial!=Trials.Kind.DAILY:
+		if game.state=="ready" and selected<0 and not deploying and merge_tray.lane<0 and profile.p.equipped and trial!=Trials.Kind.DAILY:
 			var item = Market.RATIONS[profile.p.equipped-1]
 			panel(Rect2(111,board_y-135,498,74),NIGHT,TEAL,26)
 			icon(item[2],161,board_y-98,57)
@@ -924,6 +924,7 @@ func _notification(what):
 			modal="pause"
 
 func cancel_pointer():
+	merge_tray.reset()
 	deploying=false
 	layout_drag=-1
 	layout_drop=-1
@@ -946,6 +947,15 @@ func pointer_action(p: Vector2,id: int,action: int):
 	if id!=pointer_id:
 		return
 	pointer = p
+	if pressed=="open_front" and folded and mode=="battle" and modal=="":
+		if merge_tray.lane<0 and pin.y-p.y>=32:
+			merge_tray.begin(game,clampi(floori((pin.x-27)/222),0,2))
+			tip_time=0
+		if merge_tray.lane>=0:
+			if action<0:
+				merge_tray.release(game,p,board_y)
+				cancel_pointer()
+			return
 	if pressed=="summon" and not deploying and mode=="battle" and modal=="":
 		# A slight jitter inside the command is still a tap. Once the
 		# finger leaves it, coming back must never spend by accident.

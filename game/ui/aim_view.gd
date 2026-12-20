@@ -3,8 +3,10 @@ extends "res://ui/ambush_view.gd"
 # Only attempt a preview during an intentional placement gesture. The model
 # reasons about track progress, so stepped lanes can have different lengths.
 func placement_sight() -> Dictionary:
-	if folded or game==null or not game.can_play():
+	if game==null or not game.can_play():
 		return {}
+	if folded:
+		return merge_tray.preview(self) if merge_tray.lane>=0 else {}
 	if deploying:
 		var order:=summon_target(pointer)
 		if not order.allowed:
@@ -89,6 +91,9 @@ func aim_band(lane:int,first:float,main:bool,caption:String,tint:Color):
 			var ray:=Vector2(edge.x,lerpf(end,p.y,fposmod(t*.75,1.0)))
 			glow(ray,25,Color(tint,.75))
 			gem(ray,5,tint)
+	if merge_tray.lane>=0:
+		# The tray already shows the hit count away from damage numbers.
+		return
 	var y:=sight_label_y(lane,p.y)
 	if y<0:
 		return

@@ -32,6 +32,11 @@ func check():
 	app.audio.score("dawn")
 	if "--cutout" in OS.get_cmdline_user_args():
 		app.fit_space(Rect2(0,128,720,1152))
+	if "--tray" in OS.get_cmdline_user_args():
+		await capacity_run()
+		await tray_case()
+		quit()
+		return
 	if "--sight" in OS.get_cmdline_user_args():
 		await sight_case()
 		quit()
@@ -235,7 +240,69 @@ func check():
 	await party_wall_case()
 	await reinforce_case()
 	await sight_case()
+	await tray_case()
 	quit()
+
+func pull(lane:int):
+	var p:=Vector2(app.lane_x(lane),app.board_y+40)
+	app.pointer_action(p,6,1)
+	app.pointer_action(p-Vector2(0,55),6,0)
+	await process_frame
+	await process_frame
+
+func tray_case():
+	app.home()
+	app.profile.update(app.profile.fresh())
+	app.select_stage(0)
+	app.hero=0
+	app.ui_seed=426
+	app.auto_skill=false
+	app.dispatch("battle")
+	app.dispatch("start")
+	for n in range(125):
+		app._process(1.0/30)
+	app.dispatch("fold")
+	await save_frame("tray_slim")
+	await pull(2)
+	await save_frame("tray_empty")
+	app.pointer_action(app.pin,6,-1)
+	await pull(0)
+	var choice:Vector2=app.merge_tray.rect(0,app.board_y).get_center()
+	app.pointer_action(choice,6,0)
+	await save_frame("tray_preview")
+	app.pointer_action(choice,6,-1)
+	app._process(.13)
+	await save_frame("tray_merged")
+	if app.game.merges!=1 or not app.folded:
+		push_error("Slide to merge did not work")
+	# Fixed encounter for the last chapter. Resolve the seal with the regular board.
+	app.new_battle()
+	app.game=app.Game.new(42,3,0,4)
+	app.dispatch("start")
+	app.dispatch("fold")
+	for i in range(95):
+		app._process(1.0/30)
+	await save_frame("tray_rift")
+	await pull(0)
+	choice=app.merge_tray.rect(0,app.board_y).get_center()
+	app.pointer_action(choice,6,0)
+	await save_frame("tray_seal")
+	app.pointer_action(choice,6,-1)
+	app._process(.13)
+	await save_frame("tray_sealed")
+	if app.game.ambush.sealed!=1 or not app.folded:
+		push_error("Compact slide missed the ambush")
+	# Source lane with one defender. Warn before the player leaves it empty.
+	app.fx.clear()
+	app.game.board.fill(null)
+	app.game.board[2]=app.game.new_unit(3,2)
+	app.game.board[4]=app.game.new_unit(3,2)
+	app.game.board[0]=app.game.new_unit(4,1)
+	await save_frame("tray_lonely")
+	await pull(1)
+	app.pointer_action(app.merge_tray.rect(0,app.board_y).get_center(),6,0)
+	await save_frame("tray_caution")
+	app.pointer_action(app.pin,6,-1)
 
 func sight_case():
 	app.home()
@@ -558,6 +625,16 @@ func capacity_run():
 			await save_frame("real_24")
 			app.dispatch("fold")
 			await save_frame("real_24_fold")
+			await pull(1)
+			if app.merge_tray.choices.size()<1:
+				push_error("No compact options on full board")
+				return
+			await save_frame("tray_full")
+			app.pointer_action(app.merge_tray.rect(0,app.board_y).get_center(),6,0)
+			await save_frame("tray_target")
+			app.pointer_action(app.pin,6,-1)
+			if b.merges!=0 or not app.folded:
+				push_error("Cancelled gesture changed the board")
 			app.dispatch("open_front")
 			app.dispatch("rampart")
 			await save_frame("real_24_menu")
